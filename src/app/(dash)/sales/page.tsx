@@ -11,7 +11,7 @@ import { PageHeader, Section, Kpi, Empty, Badge, NotConnected } from "@/componen
 import { RangeFilter } from "@/components/RangeFilter";
 import { Funnel, TimeLine } from "@/components/charts";
 import { ActionButton, ActionForm } from "@/components/forms";
-import { syncSheetsAction, addExpense, deleteExpense } from "@/app/actions/sales";
+import { syncSheetsAction, syncSheetDailyAction, addExpense, deleteExpense } from "@/app/actions/sales";
 
 export default async function SalesPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const { ws, session } = await pageCtx();
@@ -22,7 +22,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     overview(ws.id, r.from, r.to),
     salesByCampaign(ws.id, r.from, r.to),
     dailySeries(ws.id, r.from, r.to),
-    lastSync(ws.id, "google_sheets"),
+    lastSync(ws.id, integrationStatus().find((s) => s.key === "sheet_daily")?.configured ? "sheet_daily" : "google_sheets"),
     db.select().from(schema.leads).where(and(eq(schema.leads.workspaceId, ws.id), gte(schema.leads.createdAt, from), lte(schema.leads.createdAt, to))).orderBy(desc(schema.leads.createdAt)).limit(100),
     db.select({ s: schema.sales, l: schema.leads }).from(schema.sales).leftJoin(schema.leads, eq(schema.sales.leadId, schema.leads.id))
       .where(and(eq(schema.sales.workspaceId, ws.id), gte(schema.sales.soldAt, from), lte(schema.sales.soldAt, to), inArray(schema.sales.paymentStatus, ["paid", "partial", "pending", "refunded"])))
@@ -34,6 +34,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const m = (v: number | null) => fmtMoney(v, lang, ws.currency);
   const k = o.kpis;
   const sheets = integrationStatus().find((s) => s.key === "google_sheets")!;
+  const daily = integrationStatus().find((s) => s.key === "sheet_daily")!;
   const locale = lang === "ru" ? "ru-RU" : "kk-KZ";
 
   return (
@@ -44,11 +45,18 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         right={
           <div className="flex flex-wrap items-center gap-2">
             <RangeFilter labels={t.range} current={r.key} from={r.from} to={r.to} />
-            <ActionButton label={`⟳ ${t.sales.sheetsSync}`} disabled={session.mode === "demo" || !sheets.configured} action={syncSheetsAction} />
+            {daily.configured ? (
+              <ActionButton label={`⟳ ${t.sales.sheetsSync}`} disabled={session.mode === "demo"} action={syncSheetDailyAction} />
+            ) : (
+              <ActionButton label={`⟳ ${t.sales.sheetsSync}`} disabled={session.mode === "demo" || !sheets.configured} action={syncSheetsAction} />
+            )}
           </div>
         }
       />
-      {session.mode === "live" && !sheets.configured && <NotConnected title={`Google Sheets — ${t.common.notConnected}`} missing={sheets.missing} />}
+      {session.mode === "live" && daily.configured && (
+        <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{L(lang, "Лидтер мен сатылымдар Google Sheet-тегі күндік жиынтықтан алынады: олар кампанияға немесе креативке бөлінбейді (атрибуция белгісіз), сондықтан ROAS кампания бойынша есептелмейді.", "Лиды и продажи берутся из дневных итогов Google Sheet: они не распределяются по кампаниям и креативам (атрибуция неизвестна), поэтому ROAS по кампаниям не считается.")}</p>
+      )}
+      {session.mode === "live" && !sheets.configured && !daily.configured && <NotConnected title={`Google Sheets — ${t.common.notConnected}`} missing={sheets.missing} />}
       {sync?.status === "error" && <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{sync.message}</p>}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">

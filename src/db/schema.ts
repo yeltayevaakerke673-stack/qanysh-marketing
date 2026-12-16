@@ -45,7 +45,7 @@ export const integrations = pgTable(
   {
     id: serial("id").primaryKey(),
     workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
-    kind: text("kind").$type<"meta_ads" | "instagram" | "google_sheets" | "figma" | "llm" | "image">().notNull(),
+    kind: text("kind").$type<"meta_ads" | "instagram" | "google_sheets" | "sheet_daily" | "figma" | "llm" | "image">().notNull(),
     settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     lastError: text("last_error"),
@@ -388,6 +388,39 @@ export const sales = pgTable(
     source: text("source").$type<"google_sheets" | "crm" | "manual" | "demo">().notNull(),
   },
   (t) => [uniqueIndex("sales_ws_ext").on(t.workspaceId, t.externalId)],
+);
+
+/**
+ * Daily totals copied from the owner's Google Sheet (no per-lead rows, so no per-campaign attribution).
+ * qualified = leads minus the "not target" columns (spam, duplicate, other city, vacancy, not target).
+ */
+export const crmDaily = pgTable(
+  "crm_daily",
+  {
+    id: serial("id").primaryKey(),
+    workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
+    date: date("date").notNull(),
+    leads: integer("leads").notNull().default(0),
+    adLeads: integer("ad_leads"),
+    qualified: integer("qualified"),
+    sales: integer("sales").notNull().default(0),
+    source: text("source").notNull().default("google_sheets"),
+  },
+  (t) => [uniqueIndex("crm_daily_ws_date").on(t.workspaceId, t.date)],
+);
+
+/** Monthly sales amount from the owner's sheet, already converted to the workspace currency. */
+export const crmMonthly = pgTable(
+  "crm_monthly",
+  {
+    id: serial("id").primaryKey(),
+    workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
+    month: text("month").notNull(), // YYYY-MM
+    revenue: money("revenue"),
+    sales: integer("sales"),
+    source: text("source").notNull().default("google_sheets"),
+  },
+  (t) => [uniqueIndex("crm_monthly_ws_month").on(t.workspaceId, t.month)],
 );
 
 export const expenses = pgTable("expenses", {
