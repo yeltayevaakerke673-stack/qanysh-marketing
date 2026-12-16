@@ -1,0 +1,112 @@
+import "server-only";
+
+/**
+ * Server-side configuration. Nothing in this file is ever sent to the browser:
+ * pages only receive the boolean "configured" status from integrationStatus().
+ */
+const v = (k: string) => {
+  const x = process.env[k];
+  return x && x.trim() !== "" ? x.trim() : undefined;
+};
+
+export const env = {
+  appUrl: v("APP_URL") ?? "http://localhost:3000",
+  authSecret: v("AUTH_SECRET"),
+  allowedEmails: (v("ALLOWED_EMAILS") ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
+  allowDemoLogin: v("ALLOW_DEMO_LOGIN") === "true",
+  cronSecret: v("CRON_SECRET"),
+
+  google: {
+    clientId: v("GOOGLE_CLIENT_ID"),
+    clientSecret: v("GOOGLE_CLIENT_SECRET"),
+    serviceAccountJson: v("GOOGLE_SERVICE_ACCOUNT_JSON"),
+    sheetId: v("GOOGLE_SHEETS_SPREADSHEET_ID"),
+    leadsRange: v("GOOGLE_SHEETS_LEADS_RANGE") ?? "Leads!A1:Z",
+    salesRange: v("GOOGLE_SHEETS_SALES_RANGE") ?? "Sales!A1:Z",
+    exportSheet: v("GOOGLE_SHEETS_EXPORT_SHEET") ?? "Qanysh Report",
+  },
+
+  meta: {
+    apiVersion: v("META_API_VERSION") ?? "v26.0",
+    accessToken: v("META_ACCESS_TOKEN"),
+    adAccountId: v("META_AD_ACCOUNT_ID"),
+    igBusinessAccountId: v("META_IG_BUSINESS_ACCOUNT_ID"),
+  },
+
+  anthropic: {
+    apiKey: v("ANTHROPIC_API_KEY"),
+    model: v("AI_MODEL") ?? "claude-opus-5-5",
+  },
+
+  image: {
+    provider: (v("IMAGE_PROVIDER") ?? "openai") as "openai" | "none",
+    openaiKey: v("OPENAI_API_KEY"),
+    model: v("IMAGE_MODEL") ?? "gpt-image-2.6",
+  },
+
+  figma: {
+    token: v("FIGMA_TOKEN"),
+    fileKey: v("FIGMA_BRAND_FILE_KEY"),
+  },
+};
+
+export type IntegrationKey = "auth" | "meta_ads" | "instagram" | "google_sheets" | "llm" | "image" | "figma" | "cron";
+
+export type IntegrationState = {
+  key: IntegrationKey;
+  configured: boolean;
+  missing: string[];
+};
+
+/** Which env vars each integration needs. Used by Settings to say exactly what is missing. */
+export function integrationStatus(): IntegrationState[] {
+  const check = (key: IntegrationKey, pairs: [string, unknown][]): IntegrationState => {
+    const missing = pairs.filter(([, val]) => !val).map(([name]) => name);
+    return { key, configured: missing.length === 0, missing };
+  };
+  return [
+    check("auth", [
+      ["AUTH_SECRET", env.authSecret],
+      ["GOOGLE_CLIENT_ID", env.google.clientId],
+      ["GOOGLE_CLIENT_SECRET", env.google.clientSecret],
+      ["ALLOWED_EMAILS", env.allowedEmails.length > 0],
+    ]),
+    check("meta_ads", [
+      ["META_ACCESS_TOKEN", env.meta.accessToken],
+      ["META_AD_ACCOUNT_ID", env.meta.adAccountId],
+    ]),
+    check("instagram", [
+      ["META_ACCESS_TOKEN", env.meta.accessToken],
+      ["META_IG_BUSINESS_ACCOUNT_ID", env.meta.igBusinessAccountId],
+    ]),
+    check("google_sheets", [
+      ["GOOGLE_SERVICE_ACCOUNT_JSON", env.google.serviceAccountJson],
+      ["GOOGLE_SHEETS_SPREADSHEET_ID", env.google.sheetId],
+    ]),
+    check("llm", [["ANTHROPIC_API_KEY", env.anthropic.apiKey]]),
+    check("image", [["OPENAI_API_KEY", env.image.provider === "openai" ? env.image.openaiKey : undefined]]),
+    check("figma", [
+      ["FIGMA_TOKEN", env.figma.token],
+      ["FIGMA_BRAND_FILE_KEY", env.figma.fileKey],
+    ]),
+    check("cron", [["CRON_SECRET", env.cronSecret]]),
+  ];
+}
+
+export function isConfigured(key: IntegrationKey): boolean {
+  return integrationStatus().find((s) => s.key === key)?.configured ?? false;
+}
+
+export class NotConfiguredError extends Error {
+  constructor(public integration: IntegrationKey, public missing: string[]) {
+    super(`Integration "${integration}" is not configured. Missing: ${missing.join(", ")}`);
+  }
+}
+
+export function requireConfigured(key: IntegrationKey) {
+  const s = integrationStatus().find((x) => x.key === key)!;
+  if (!s.configured) throw new NotConfiguredError(key, s.missing);
+}
