@@ -70,7 +70,7 @@ export const env = {
     gid: v("SHEET_DAILY_GID"),
     monthlyGid: v("SHEET_MONTHLY_GID"),
     /** "Таргет&Продажа" tab: daily ad totals typed by the owner. Used only while META_ACCESS_TOKEN is not set. */
-    adsGid: v("SHEET_ADS_GID"),
+    adsGid: v("SHEET_ADS_GID") ?? "354395443",
     project: v("SHEET_PROJECT") ?? "Астана",
   },
   crmCurrency: v("CRM_CURRENCY") ?? "KZT",
