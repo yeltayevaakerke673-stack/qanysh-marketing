@@ -8,7 +8,7 @@ const globalForDb = globalThis as unknown as { pool?: Pool };
 const pool =
   globalForDb.pool ??
   new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: process.env.DATABASE_URL || process.env.POSTGRES_URL,
     max: process.env.VERCEL ? 3 : 10,
     ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined,
   });
