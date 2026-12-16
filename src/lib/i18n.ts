@@ -198,6 +198,8 @@ const kk = {
     google: "Google арқылы кіру",
     demo: "Demo режимін ашу",
     demoNote: "Demo режимінде тек жалған деректер көрсетіледі.",
+    password: "Құпиясөз",
+    passwordLogin: "Кіру",
   },
 };
 
@@ -401,6 +403,8 @@ const ru: Dict = {
     google: "Войти через Google",
     demo: "Открыть демо-режим",
     demoNote: "В демо-режиме показываются только вымышленные данные.",
+    password: "Пароль",
+    passwordLogin: "Войти",
   },
 };
 

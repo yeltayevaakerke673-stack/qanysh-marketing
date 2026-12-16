@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 
 /**
  * Server-side configuration. Nothing in this file is ever sent to the browser:
@@ -9,9 +10,26 @@ const v = (k: string) => {
   return x && x.trim() !== "" ? x.trim() : undefined;
 };
 
+const vercelUrl = v("VERCEL_PROJECT_PRODUCTION_URL");
+
+/**
+ * Session signing key. AUTH_SECRET wins; on a hosted deploy without it, a key is derived from
+ * ACCESS_PASSWORD + DATABASE_URL (both server-only secrets), so changing the password logs everyone out.
+ */
+function deriveAuthSecret(): string | undefined {
+  const explicit = v("AUTH_SECRET");
+  if (explicit) return explicit;
+  const pw = v("ACCESS_PASSWORD");
+  const dbUrl = v("DATABASE_URL");
+  if (!pw || !dbUrl) return undefined;
+  return createHash("sha256").update(`qoa-session|${pw}|${dbUrl}`).digest("hex");
+}
+
 export const env = {
-  appUrl: v("APP_URL") ?? "http://localhost:3000",
-  authSecret: v("AUTH_SECRET"),
+  appUrl: v("APP_URL") ?? (vercelUrl ? `https://${vercelUrl}` : "http://localhost:3000"),
+  authSecret: deriveAuthSecret(),
+  /** Owner password login (used until Google OAuth is configured, or alongside it). */
+  accessPassword: v("ACCESS_PASSWORD"),
   allowedEmails: (v("ALLOWED_EMAILS") ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
