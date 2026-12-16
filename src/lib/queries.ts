@@ -63,6 +63,8 @@ export async function dailySeries(wsId: number, from: string, to: string) {
     .from(s.sales)
     .where(salesWhere(wsId, from, to))
     .groupBy(sql`1`);
+  const daily = await db.select().from(s.crmDaily).where(and(eq(s.crmDaily.workspaceId, wsId), between(s.crmDaily.date, from, to)));
+  const dailyBy = new Map(daily.map((d) => [String(d.date), d]));
   const byDate = new Map(rows.map((r) => [r.date, toTotals(r)]));
   const leadsBy = new Map(leadRows.map((r) => [r.date, num(r.c)]));
   const salesBy = new Map(saleRows.map((r) => [r.date, { c: num(r.c), amount: num(r.amount) }]));
@@ -74,8 +76,8 @@ export async function dailySeries(wsId: number, from: string, to: string) {
       impressions: t?.impressions ?? 0,
       clicks: t?.clicks ?? 0,
       metaLeads: t?.leads ?? 0,
-      crmLeads: leadsBy.get(date) ?? 0,
-      sales: salesBy.get(date)?.c ?? 0,
+      crmLeads: (leadsBy.get(date) ?? 0) + (dailyBy.get(date)?.leads ?? 0),
+      sales: (salesBy.get(date)?.c ?? 0) + (dailyBy.get(date)?.sales ?? 0),
       revenue: salesBy.get(date)?.amount ?? 0,
       cpl: t && t.leads > 0 ? t.spend / t.leads : null,
     };
@@ -167,6 +169,11 @@ function salesWhere(wsId: number, from: string, to: string) {
   );
 }
 
+function lastDayOfMonth(ym: string) {
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
 export async function crmTotals(wsId: number, from: string, to: string) {
   const [l] = await db
     .select({
@@ -193,15 +200,32 @@ export async function crmTotals(wsId: number, from: string, to: string) {
     .where(and(eq(s.expenses.workspaceId, wsId), between(s.expenses.date, from, to)));
   const [anyLead] = await db.select({ c: sql<string>`count(*)` }).from(s.leads).where(eq(s.leads.workspaceId, wsId));
   const [anySale] = await db.select({ c: sql<string>`count(*)` }).from(s.sales).where(eq(s.sales.workspaceId, wsId));
+  // Daily totals from the owner's sheet (unattributed).
+  const [dd] = await db
+    .select({
+      days: sql<string>`count(*)`,
+      leads: sql<string>`coalesce(sum(${s.crmDaily.leads}),0)`,
+      qualified: sql<string>`coalesce(sum(coalesce(${s.crmDaily.qualified}, ${s.crmDaily.leads})),0)`,
+      sales: sql<string>`coalesce(sum(${s.crmDaily.sales}),0)`,
+    })
+    .from(s.crmDaily)
+    .where(and(eq(s.crmDaily.workspaceId, wsId), between(s.crmDaily.date, from, to)));
+  const [anyDaily] = await db.select({ c: sql<string>`count(*)` }).from(s.crmDaily).where(eq(s.crmDaily.workspaceId, wsId));
+  // Monthly sheet revenue counts only for calendar months fully inside the range.
+  const months = await db.select().from(s.crmMonthly).where(eq(s.crmMonthly.workspaceId, wsId));
+  const fullMonths = months.filter((m) => m.revenue != null && `${m.month}-01` >= from && lastDayOfMonth(m.month) <= to);
+  const monthlyRevenue = fullMonths.reduce((acc, m) => acc + (m.revenue ?? 0), 0);
+  const hasDaily = num(anyDaily.c) > 0;
   return {
-    hasLeadSource: num(anyLead.c) > 0,
-    hasSalesSource: num(anySale.c) > 0,
-    leads: num(l.total),
-    qualified: num(l.qualified),
+    hasLeadSource: num(anyLead.c) > 0 || hasDaily,
+    hasSalesSource: num(anySale.c) > 0 || hasDaily,
+    leads: num(l.total) + num(dd.leads),
+    qualified: num(l.qualified) + num(dd.qualified),
     contacted: num(l.contacted),
-    unknownAttribution: num(l.unknownAttr),
-    sales: num(sa.count),
-    revenue: num(sa.revenue),
+    unknownAttribution: num(l.unknownAttr) + num(dd.leads),
+    sales: num(sa.count) + num(dd.sales),
+    revenue: num(sa.revenue) + monthlyRevenue,
+    revenueFromSheetMonths: fullMonths.map((m) => m.month),
     attributedRevenue: num(sa.attributedRevenue),
     attributedSales: num(sa.attributedCount),
     expenses: num(ex.total),
@@ -257,7 +281,7 @@ export async function overview(wsId: number, from: string, to: string) {
       cpl: hasAds ? ratio(ads.spend, leadsForCpl) : null,
       cps: hasAds && crm.hasSalesSource ? ratio(ads.spend, crm.sales) : null,
       revenue: crm.hasSalesSource ? crm.revenue : null,
-      roas: hasAds && crm.hasSalesSource ? roas(crm.attributedRevenue, ads.spend) : null,
+      roas: hasAds && crm.attributedSales > 0 ? roas(crm.attributedRevenue, ads.spend) : null,
       profit: crm.hasSalesSource && crm.expenseEntries > 0 ? crm.revenue - ads.spend - crm.expenses : null,
     },
   };

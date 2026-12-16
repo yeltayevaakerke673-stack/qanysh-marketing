@@ -65,13 +65,23 @@ export const env = {
     model: v("IMAGE_MODEL") ?? "gpt-image-2.6",
   },
 
+  /** Owner's Google Sheet read as a link-shared CSV export (no keys). Daily totals tab + monthly tab. */
+  sheetDaily: {
+    gid: v("SHEET_DAILY_GID"),
+    monthlyGid: v("SHEET_MONTHLY_GID"),
+    project: v("SHEET_PROJECT") ?? "Астана",
+  },
+  crmCurrency: v("CRM_CURRENCY") ?? "KZT",
+  /** CRM-currency units per 1 unit of the Meta ad account currency (e.g. 460 ₸ per $). Used only when they differ. */
+  fxCrmPerAdCurrency: v("FX_CRM_PER_AD_CURRENCY") ? Number(v("FX_CRM_PER_AD_CURRENCY")) : undefined,
+
   figma: {
     token: v("FIGMA_TOKEN"),
     fileKey: v("FIGMA_BRAND_FILE_KEY"),
   },
 };
 
-export type IntegrationKey = "auth" | "meta_ads" | "instagram" | "google_sheets" | "llm" | "image" | "figma" | "cron";
+export type IntegrationKey = "auth" | "meta_ads" | "instagram" | "google_sheets" | "sheet_daily" | "llm" | "image" | "figma" | "cron";
 
 export type IntegrationState = {
   key: IntegrationKey;
@@ -103,6 +113,10 @@ export function integrationStatus(): IntegrationState[] {
     check("google_sheets", [
       ["GOOGLE_SERVICE_ACCOUNT_JSON", env.google.serviceAccountJson],
       ["GOOGLE_SHEETS_SPREADSHEET_ID", env.google.sheetId],
+    ]),
+    check("sheet_daily", [
+      ["GOOGLE_SHEETS_SPREADSHEET_ID", env.google.sheetId],
+      ["SHEET_DAILY_GID", env.sheetDaily.gid],
     ]),
     check("llm", [["ANTHROPIC_API_KEY", env.anthropic.apiKey]]),
     check("image", [["OPENAI_API_KEY", env.image.provider === "openai" ? env.image.openaiKey : undefined]]),

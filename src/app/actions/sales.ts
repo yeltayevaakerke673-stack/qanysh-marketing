@@ -6,6 +6,7 @@ import { actionCtx, audit } from "@/lib/workspace";
 import { isConfigured } from "@/lib/env";
 import { runSync, errMsg } from "@/lib/sync";
 import { syncSheets, exportToSheet, LEAD_FIELDS, SALE_FIELDS, type Mapping } from "@/lib/integrations/sheets";
+import { syncSheetDaily } from "@/lib/integrations/sheet-daily";
 import { buildFacts } from "@/lib/ai/facts";
 import { runReport } from "@/lib/ai/prompts";
 import { getLang } from "@/lib/i18n-server";
@@ -21,6 +22,23 @@ export async function syncSheetsAction(): Promise<Result<{ leads: number; sales:
     await runSync(ctx.ws.id, "google_sheets", async () => {
       out = await syncSheets(ctx.ws.id);
       return out.leads + out.sales;
+    });
+    revalidatePath("/", "layout");
+    return { ok: true, data: out };
+  } catch (e) {
+    return { ok: false, error: errMsg(e) };
+  }
+}
+
+export async function syncSheetDailyAction(): Promise<Result<{ days: number; months: number }>> {
+  const ctx = await actionCtx();
+  if (ctx.ws.mode === "demo") return { ok: false, error: "DEMO: real sync is disabled in demo mode." };
+  if (!isConfigured("sheet_daily")) return { ok: false, error: "Google Sheet is not set (GOOGLE_SHEETS_SPREADSHEET_ID, SHEET_DAILY_GID)." };
+  try {
+    let out = { days: 0, months: 0 };
+    await runSync(ctx.ws.id, "sheet_daily", async () => {
+      out = await syncSheetDaily(ctx.ws.id);
+      return out.days + out.months;
     });
     revalidatePath("/", "layout");
     return { ok: true, data: out };
