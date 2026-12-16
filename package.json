@@ -11,7 +11,9 @@
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed-demo": "tsx scripts/seed-demo.ts"
+    "db:seed-demo": "tsx scripts/seed-demo.ts",
+    "db:migrate:run": "tsx scripts/migrate.ts",
+    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/seed-demo.ts --if-empty && next build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

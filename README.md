@@ -45,3 +45,10 @@ npm run build && npm start  # production
 `Leads` парағы: ID, Дата, Имя, campaign_id, adset_id, ad_id, Кампания, utm_source, utm_campaign, utm_content, fbclid, Статус, Квалифицирован, Связались.
 `Sales` парағы: ID, Lead ID, Сумма, Дата продажи, Оплата. Баған атауларын Settings-те өзгертуге болады.
 Атрибуция: Meta id → `direct_ids`; utm → `utm`; әйтпесе `unknown` (белгісіз деп көрсетіледі).
+
+## Хостинг (Vercel + Neon, тегін тарифтер)
+1. vercel.com → GitHub арқылы кіру → **Add New → Project** → `qanysh-marketing` → Environment Variables: `ACCESS_PASSWORD` = ұзын құпиясөз → **Deploy**.
+2. Жоба → **Storage** → **Neon (Postgres)** → Create/Connect (`DATABASE_URL` автоматты қосылады) → **Redeploy**.
+3. `vercel-build` миграцияларды өзі жасайды және demo деректерін (тек demo workspace) бір рет толтырады.
+4. Кілттер келгенде Vercel → Settings → Environment Variables-қа қосып, Redeploy. Күнделікті синхрондау `vercel.json` cron арқылы (`CRON_SECRET` орнатылса).
+Сайт құпиясөзсіз ашылмайды; `ALLOW_DEMO_LOGIN` production-да қоспаңыз.

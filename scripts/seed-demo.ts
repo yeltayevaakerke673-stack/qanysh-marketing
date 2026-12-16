@@ -8,6 +8,10 @@ import pg from "pg";
 import * as schema from "../src/db/schema.ts";
 import { defaultConfig } from "../src/lib/creative/types.ts";
 
+if (!process.env.DATABASE_URL) {
+  console.warn("DATABASE_URL is not set: skipping demo seed.");
+  process.exit(0);
+}
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool, { schema });
 
@@ -30,6 +34,15 @@ async function main() {
   let ws = await db.query.workspaces.findFirst({ where: eq(schema.workspaces.mode, "demo") });
   if (!ws) [ws] = await db.insert(schema.workspaces).values({ mode: "demo" }).returning();
   const W = ws.id;
+
+  if (process.argv.includes("--if-empty")) {
+    const any = await db.query.adCampaigns.findFirst({ where: eq(schema.adCampaigns.workspaceId, W) });
+    if (any) {
+      console.log("Demo workspace already has data; skipping seed.");
+      await pool.end();
+      return;
+    }
+  }
 
   // wipe demo data
   const creativeIds = (await db.select({ id: schema.creatives.id }).from(schema.creatives).where(eq(schema.creatives.workspaceId, W))).map((r) => r.id);
