@@ -30,3 +30,20 @@ test("creative text keeps Kazakh/Russian, strips emoji", () => {
   assert.equal(r.text, "Олимпиада әғқңөұүһі №90");
   assert.deepEqual(r.removed, ["🏆"]);
 });
+
+import { classifyAmoLead, toWorkspaceCurrency } from "../src/lib/integrations/amocrm.ts";
+
+test("amoCRM lead classification", () => {
+  const first = new Set([100]);
+  assert.deepEqual(classifyAmoLead({ status_id: 142 }, first), { status: "won", qualified: true, contacted: true });
+  assert.equal(classifyAmoLead({ status_id: 143, _embedded: { loss_reason: [{ name: "Не целевой" }] } }, first).qualified, false);
+  assert.equal(classifyAmoLead({ status_id: 143, _embedded: { loss_reason: [{ name: "Дорого" }] } }, first).qualified, true);
+  assert.equal(classifyAmoLead({ status_id: 100 }, first).status, "new");
+  assert.equal(classifyAmoLead({ status_id: 200 }, first).qualified, true);
+});
+
+test("currency conversion never guesses a rate", () => {
+  assert.equal(toWorkspaceCurrency(46000, "KZT", "KZT", undefined), 46000);
+  assert.equal(toWorkspaceCurrency(46000, "KZT", "USD", 460), 100);
+  assert.throws(() => toWorkspaceCurrency(46000, "KZT", "USD", undefined));
+});

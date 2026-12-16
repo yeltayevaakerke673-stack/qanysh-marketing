@@ -106,7 +106,7 @@ export async function getMapping(workspaceId: number): Promise<Mapping> {
  * Attribution: direct Meta ids from the sheet → "direct_ids"; otherwise utm_campaign / utm_content matched
  * against synced Meta campaign/ad ids or names → "utm"; otherwise "unknown" (shown as unknown in the UI).
  */
-async function attribute(workspaceId: number, l: { campaign?: string; adset?: string; ad?: string; campaignName?: string; utmCampaign?: string; utmContent?: string }) {
+export async function attribute(workspaceId: number, l: { campaign?: string; adset?: string; ad?: string; campaignName?: string; utmCampaign?: string; utmContent?: string }) {
   if (l.campaign || l.ad) {
     let campaign = l.campaign ?? null, adset = l.adset ?? null;
     let creativeId: number | null = null;

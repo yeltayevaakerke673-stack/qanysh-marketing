@@ -65,13 +65,23 @@ export const env = {
     model: v("IMAGE_MODEL") ?? "gpt-image-2.6",
   },
 
+  amocrm: {
+    subdomain: v("AMOCRM_SUBDOMAIN"),
+    token: v("AMOCRM_TOKEN"),
+    /** Comma-separated pipeline ids to import (empty = all pipelines). */
+    pipelineIds: (v("AMOCRM_PIPELINE_IDS") ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+    currency: v("CRM_CURRENCY") ?? "KZT",
+  },
+  /** How many CRM-currency units make one ad-account currency unit (e.g. 460 ₸ per $). Used only when the currencies differ. */
+  fxCrmPerAdCurrency: v("FX_CRM_PER_AD_CURRENCY") ? Number(v("FX_CRM_PER_AD_CURRENCY")) : undefined,
+
   figma: {
     token: v("FIGMA_TOKEN"),
     fileKey: v("FIGMA_BRAND_FILE_KEY"),
   },
 };
 
-export type IntegrationKey = "auth" | "meta_ads" | "instagram" | "google_sheets" | "llm" | "image" | "figma" | "cron";
+export type IntegrationKey = "auth" | "meta_ads" | "instagram" | "google_sheets" | "amocrm" | "llm" | "image" | "figma" | "cron";
 
 export type IntegrationState = {
   key: IntegrationKey;
@@ -103,6 +113,10 @@ export function integrationStatus(): IntegrationState[] {
     check("google_sheets", [
       ["GOOGLE_SERVICE_ACCOUNT_JSON", env.google.serviceAccountJson],
       ["GOOGLE_SHEETS_SPREADSHEET_ID", env.google.sheetId],
+    ]),
+    check("amocrm", [
+      ["AMOCRM_SUBDOMAIN", env.amocrm.subdomain],
+      ["AMOCRM_TOKEN", env.amocrm.token],
     ]),
     check("llm", [["ANTHROPIC_API_KEY", env.anthropic.apiKey]]),
     check("image", [["OPENAI_API_KEY", env.image.provider === "openai" ? env.image.openaiKey : undefined]]),

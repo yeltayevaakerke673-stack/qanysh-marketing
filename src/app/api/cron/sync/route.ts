@@ -4,6 +4,7 @@ import { getWorkspaceByMode } from "@/lib/workspace";
 import { runSync, errMsg } from "@/lib/sync";
 import { syncMeta } from "@/lib/integrations/meta";
 import { syncSheets } from "@/lib/integrations/sheets";
+import { syncAmo } from "@/lib/integrations/amocrm";
 
 export const dynamic = "force-dynamic";
 
@@ -25,5 +26,8 @@ export async function GET(req: Request) {
   if (isConfigured("google_sheets")) {
     try { out.google_sheets = `ok: ${await runSync(ws.id, "google_sheets", async () => { const r = await syncSheets(ws.id); return r.leads + r.sales; })} rows`; } catch (e) { out.google_sheets = `error: ${errMsg(e)}`; }
   } else out.google_sheets = "not configured";
+  if (isConfigured("amocrm")) {
+    try { out.amocrm = `ok: ${await runSync(ws.id, "amocrm", async () => { const r = await syncAmo(ws.id); return r.leads + r.sales; })} rows`; } catch (e) { out.amocrm = `error: ${errMsg(e)}`; }
+  } else out.amocrm = "not configured";
   return Response.json(out);
 }

@@ -6,6 +6,7 @@ import { actionCtx, audit } from "@/lib/workspace";
 import { isConfigured } from "@/lib/env";
 import { runSync, errMsg } from "@/lib/sync";
 import { syncSheets, exportToSheet, LEAD_FIELDS, SALE_FIELDS, type Mapping } from "@/lib/integrations/sheets";
+import { syncAmo } from "@/lib/integrations/amocrm";
 import { buildFacts } from "@/lib/ai/facts";
 import { runReport } from "@/lib/ai/prompts";
 import { getLang } from "@/lib/i18n-server";
@@ -20,6 +21,23 @@ export async function syncSheetsAction(): Promise<Result<{ leads: number; sales:
     let out = { leads: 0, sales: 0, skipped: 0 };
     await runSync(ctx.ws.id, "google_sheets", async () => {
       out = await syncSheets(ctx.ws.id);
+      return out.leads + out.sales;
+    });
+    revalidatePath("/", "layout");
+    return { ok: true, data: out };
+  } catch (e) {
+    return { ok: false, error: errMsg(e) };
+  }
+}
+
+export async function syncAmoAction(): Promise<Result<{ leads: number; sales: number }>> {
+  const ctx = await actionCtx();
+  if (ctx.ws.mode === "demo") return { ok: false, error: "DEMO: real sync is disabled in demo mode." };
+  if (!isConfigured("amocrm")) return { ok: false, error: "amoCRM is not connected (AMOCRM_SUBDOMAIN, AMOCRM_TOKEN)." };
+  try {
+    let out = { leads: 0, sales: 0 };
+    await runSync(ctx.ws.id, "amocrm", async () => {
+      out = await syncAmo(ctx.ws.id);
       return out.leads + out.sales;
     });
     revalidatePath("/", "layout");

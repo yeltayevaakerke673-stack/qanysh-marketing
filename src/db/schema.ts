@@ -45,7 +45,7 @@ export const integrations = pgTable(
   {
     id: serial("id").primaryKey(),
     workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
-    kind: text("kind").$type<"meta_ads" | "instagram" | "google_sheets" | "figma" | "llm" | "image">().notNull(),
+    kind: text("kind").$type<"meta_ads" | "instagram" | "google_sheets" | "amocrm" | "figma" | "llm" | "image">().notNull(),
     settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     lastError: text("last_error"),

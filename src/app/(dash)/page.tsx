@@ -37,7 +37,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       {live && (
         <div className="flex flex-wrap gap-2 text-xs">
           {status
-            .filter((s) => ["meta_ads", "google_sheets", "instagram", "llm", "image"].includes(s.key))
+            .filter((s) => ["meta_ads", "amocrm", "google_sheets", "instagram", "llm", "image"].includes(s.key))
             .map((s) => (
               <span key={s.key} className={`badge ${s.configured ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}`}>
                 {s.key}: {s.configured ? t.common.connected : t.common.notConnected}
