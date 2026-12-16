@@ -8,11 +8,12 @@ import pg from "pg";
 import * as schema from "../src/db/schema.ts";
 import { defaultConfig } from "../src/lib/creative/types.ts";
 
-if (!process.env.DATABASE_URL) {
+const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+if (!dbUrl) {
   console.warn("DATABASE_URL is not set: skipping demo seed.");
   process.exit(0);
 }
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new pg.Pool({ connectionString: dbUrl });
 const db = drizzle(pool, { schema });
 
 let seed = 42;

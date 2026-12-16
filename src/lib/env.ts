@@ -20,7 +20,7 @@ function deriveAuthSecret(): string | undefined {
   const explicit = v("AUTH_SECRET");
   if (explicit) return explicit;
   const pw = v("ACCESS_PASSWORD");
-  const dbUrl = v("DATABASE_URL");
+  const dbUrl = v("DATABASE_URL") ?? v("POSTGRES_URL");
   if (!pw || !dbUrl) return undefined;
   return createHash("sha256").update(`qoa-session|${pw}|${dbUrl}`).digest("hex");
 }
