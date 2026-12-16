@@ -31,7 +31,7 @@ test("creative text keeps Kazakh/Russian, strips emoji", () => {
   assert.deepEqual(r.removed, ["🏆"]);
 });
 
-import { sheetDayToIso, monthLabelToIso, parseDailyRows, toWorkspaceCurrency } from "../src/lib/integrations/sheet-daily.ts";
+import { sheetDayToIso, monthLabelToIso, parseDailyRows, toWorkspaceCurrency, parseAdsSheet, parseLocaleNumber } from "../src/lib/integrations/sheet-daily.ts";
 import { parseCsv } from "../src/lib/csv.ts";
 
 test("sheet day without year never lands in the future", () => {
@@ -58,4 +58,33 @@ test("daily totals: qualified = leads minus not-target columns", () => {
 test("sheet currency conversion needs an explicit rate", () => {
   assert.equal(toWorkspaceCurrency(46000, "KZT", "USD", 460), 100);
   assert.throws(() => toWorkspaceCurrency(46000, "KZT", "USD", undefined));
+});
+
+test("locale numbers from the ads tab", () => {
+  assert.equal(parseLocaleNumber("$1 242"), 1242);
+  assert.equal(parseLocaleNumber("₸4 664,89"), 4664.89);
+  assert.equal(parseLocaleNumber(" "), null);
+});
+
+test("ads tab: only the chosen project's block, skips month total and future days", () => {
+  const csv = [
+    ["Канал: Астана", "WhatsApp", "", "Ай:", "Желтоқсан 2026"],
+    ["DATA", " ", "1 декабря", "2 декабря", "17 декабря"],
+    ["Бюджет (доллар)", "$417", "$230,09", "$187,12", "$5"],
+    ["Бюджет (тенге) 1$=460тг", "₸191 916", "₸105 841", "₸86 075", "₸2 300"],
+    ["Показ", "45 987", "25 414", "20 573", "100"],
+    ["Клики (кол-во)", "689", "352", "337", "1"],
+    ["Количество лида", "67", "38", "29", "0"],
+    ["Количество лида Факт", "0", "", "", ""],
+    ["", "", "", "", ""],
+    ["NIS Online", "", "", "", ""],
+    ["DATA", " ", "1 декабря", "2 декабря", "17 декабря"],
+    ["Бюджет (тенге) 1$=460тг", "₸9", "₸999", "₸0", ""],
+  ].map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
+  const d = parseAdsSheet(parseCsv(csv), "Астана", "KZT", "2026-12-16");
+  assert.deepEqual(d, [
+    { date: "2026-12-01", spend: 105841, impressions: 25414, clicks: 352, leads: 38 },
+    { date: "2026-12-02", spend: 86075, impressions: 20573, clicks: 337, leads: 29 },
+  ]);
+  assert.equal(parseAdsSheet(parseCsv(csv), "Астана", "USD", "2026-12-16")[0].spend, 230.09);
 });

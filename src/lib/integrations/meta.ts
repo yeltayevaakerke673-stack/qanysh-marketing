@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { env, requireConfigured } from "@/lib/env";
 import { budgetFromMeta, budgetToMeta, leadsFromActions, purchasesFromActions } from "@/lib/metrics";
@@ -93,6 +93,9 @@ const audienceLabel = (t: Record<string, unknown> | undefined) => {
 export async function syncMeta(workspaceId: number, days = 35): Promise<{ rows: number }> {
   const currency = await getAccountCurrency();
   await db.update(schema.workspaces).set({ currency }).where(eq(schema.workspaces.id, workspaceId));
+  // Real Meta data replaces the owner's hand-typed sheet totals.
+  await db.delete(schema.adInsightsDaily).where(and(eq(schema.adInsightsDaily.workspaceId, workspaceId), like(schema.adInsightsDaily.adMetaId, "sheet:%")));
+  await db.delete(schema.adCampaigns).where(and(eq(schema.adCampaigns.workspaceId, workspaceId), like(schema.adCampaigns.metaId, "sheet:%")));
 
   const campaigns = await paged<Record<string, string>>(`${actId()}/campaigns`, {
     fields: "id,name,objective,status,effective_status,daily_budget,lifetime_budget,created_time",

@@ -47,8 +47,99 @@ export function monthLabelToIso(v: string): string | null {
   const m = v.trim().toLowerCase().match(/^(\S+)\s+(\d{4})$/);
   if (!m) return null;
   let idx = KZ_MONTHS.indexOf(m[1]);
-  if (idx < 0) idx = RU_MONTHS.findIndex((p, i) => (i === 4 ? m[1] === "май" : m[1].startsWith(p)));
+  if (idx < 0) idx = ruMonthIndex(m[1]);
   return idx < 0 ? null : `${m[2]}-${String(idx + 1).padStart(2, "0")}`;
+}
+
+function ruMonthIndex(word: string): number {
+  const w = word.toLowerCase();
+  return RU_MONTHS.findIndex((p, i) => (i === 4 ? w === "май" || w === "мая" : w.startsWith(p)));
+}
+
+/** "$1 242", "₸4 664,89", "1,05%" → number; empty → null. */
+export function parseLocaleNumber(v?: string): number | null {
+  const c = (v ?? "").replace(/[\s\u00a0\u202f$₸%]/g, "").replace(",", ".");
+  if (!/\d/.test(c)) return null;
+  const x = Number(c.replace(/[^\d.-]/g, ""));
+  return Number.isFinite(x) ? x : null;
+}
+
+export type SheetAdDay = { date: string; spend: number; impressions: number; clicks: number; leads: number };
+
+/**
+ * "Таргет&Продажа" tab: one block per project, dates across columns.
+ * Row 0: "Канал: Астана" … "Ай:" "Желтоқсан 2026". Then for each block: [project label], "DATA" row with "1 декабря"…,
+ * metric rows (Бюджет (доллар) / Бюджет (тенге) / Показ / Клики / Количество лида). Column 1 is the month total and is skipped.
+ */
+export function parseAdsSheet(rows: string[][], project: string, currency: string, today: string): SheetAdDay[] {
+  const first = rows[0] ?? [];
+  const iMonthLabel = first.findIndex((c) => c.trim().toLowerCase().startsWith("ай"));
+  const month = iMonthLabel >= 0 ? monthLabelToIso(first.slice(iMonthLabel + 1).find((c) => c.trim()) ?? "") : null;
+  if (!month) throw new Error("Ads tab: month («Ай:») not found in the first row.");
+  const want = project.trim().toLowerCase();
+  const useUsd = currency.toUpperCase() === "USD";
+
+  let current: string | null = null;
+  let dateCols: { i: number; date: string }[] = [];
+  const out = new Map<string, SheetAdDay>();
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    const head = (row[0] ?? "").trim();
+    const low = head.toLowerCase();
+    if (r === 0) current = head.replace(/^канал:\s*/i, "").toLowerCase();
+    else if (head && (rows[r + 1]?.[0] ?? "").trim().toUpperCase() === "DATA") current = low;
+    if (current !== want) continue;
+    if (head.toUpperCase() === "DATA") {
+      dateCols = [];
+      row.forEach((c, i) => {
+        const m = c.trim().toLowerCase().match(/^(\d{1,2})\s+(\S+)$/);
+        if (i < 2 || !m) return;
+        const mi = ruMonthIndex(m[2]);
+        const mm = mi >= 0 ? String(mi + 1).padStart(2, "0") : month.slice(5);
+        const date = `${month.slice(0, 4)}-${mm}-${m[1].padStart(2, "0")}`;
+        if (date <= today) dateCols.push({ i, date });
+      });
+      continue;
+    }
+    const key =
+      useUsd && low.startsWith("бюджет (доллар") ? "spend"
+      : !useUsd && low.startsWith("бюджет (тенге") ? "spend"
+      : low.startsWith("показ") ? "impressions"
+      : low.startsWith("клики") ? "clicks"
+      : low === "количество лида" ? "leads"
+      : null;
+    if (!key) continue;
+    for (const { i, date } of dateCols) {
+      const val = parseLocaleNumber(row[i]);
+      if (val == null) continue;
+      const d = out.get(date) ?? { date, spend: 0, impressions: 0, clicks: 0, leads: 0 };
+      d[key] = val;
+      out.set(date, d);
+    }
+  }
+  return [...out.values()].filter((d) => d.spend > 0 || d.impressions > 0);
+}
+
+export const sheetAdId = (project: string) => `sheet:${project}`;
+
+async function syncSheetAds(workspaceId: number, currency: string, today: string): Promise<number> {
+  const project = env.sheetDaily.project;
+  const id = sheetAdId(project);
+  const days = parseAdsSheet(await fetchCsv(env.sheetDaily.adsGid!), project, currency, today);
+  if (!days.length) return 0;
+  const camp = { workspaceId, metaId: id, name: `${project} — Google Sheet («Таргет&Продажа»)`, status: null, effectiveStatus: null, updatedAt: new Date() };
+  await db.insert(schema.adCampaigns).values(camp).onConflictDoUpdate({ target: [schema.adCampaigns.workspaceId, schema.adCampaigns.metaId], set: camp });
+  for (const d of days) {
+    const v = {
+      workspaceId, date: d.date, adMetaId: id, adsetMetaId: id, campaignMetaId: id,
+      spend: d.spend, impressions: Math.round(d.impressions), clicks: Math.round(d.clicks), linkClicks: Math.round(d.clicks), leads: Math.round(d.leads),
+      raw: { source: "google_sheets" },
+    };
+    await db.insert(schema.adInsightsDaily).values(v).onConflictDoUpdate({
+      target: [schema.adInsightsDaily.workspaceId, schema.adInsightsDaily.date, schema.adInsightsDaily.adMetaId], set: v,
+    });
+  }
+  return days.length;
 }
 
 export function toWorkspaceCurrency(amount: number, from: string, to: string, fx: number | undefined): number {
@@ -79,7 +170,7 @@ export function parseDailyRows(rows: string[][], today: string) {
   return out;
 }
 
-export async function syncSheetDaily(workspaceId: number): Promise<{ days: number; months: number }> {
+export async function syncSheetDaily(workspaceId: number): Promise<{ days: number; months: number; adDays: number }> {
   requireConfigured("sheet_daily");
   const ws = await db.query.workspaces.findFirst({ where: eq(schema.workspaces.id, workspaceId) });
   if (!ws) throw new Error("workspace not found");
@@ -110,5 +201,7 @@ export async function syncSheetDaily(workspaceId: number): Promise<{ days: numbe
       months++;
     }
   }
-  return { days: days.length, months };
+  // Ad totals from the sheet only while the Meta API is not connected (Meta sync removes them).
+  const adDays = env.sheetDaily.adsGid && !env.meta.accessToken ? await syncSheetAds(workspaceId, ws.currency, today) : 0;
+  return { days: days.length, months, adDays };
 }

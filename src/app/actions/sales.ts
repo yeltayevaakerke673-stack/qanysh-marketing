@@ -30,15 +30,15 @@ export async function syncSheetsAction(): Promise<Result<{ leads: number; sales:
   }
 }
 
-export async function syncSheetDailyAction(): Promise<Result<{ days: number; months: number }>> {
+export async function syncSheetDailyAction(): Promise<Result<{ days: number; months: number; adDays: number }>> {
   const ctx = await actionCtx();
   if (ctx.ws.mode === "demo") return { ok: false, error: "DEMO: real sync is disabled in demo mode." };
   if (!isConfigured("sheet_daily")) return { ok: false, error: "Google Sheet is not set (GOOGLE_SHEETS_SPREADSHEET_ID, SHEET_DAILY_GID)." };
   try {
-    let out = { days: 0, months: 0 };
+    let out = { days: 0, months: 0, adDays: 0 };
     await runSync(ctx.ws.id, "sheet_daily", async () => {
       out = await syncSheetDaily(ctx.ws.id);
-      return out.days + out.months;
+      return out.days + out.months + out.adDays;
     });
     revalidatePath("/", "layout");
     return { ok: true, data: out };

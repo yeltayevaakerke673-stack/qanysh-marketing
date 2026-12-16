@@ -14,6 +14,9 @@ import { RangeFilter } from "@/components/RangeFilter";
 import { TimeLine, HBar } from "@/components/charts";
 import { SyncMetaButton, ProposeMenu, DecideAction, TargetAnalyst } from "@/components/target-client";
 import { LinkAdSelect } from "@/components/creative-forms";
+import { ActionButton } from "@/components/forms";
+import { syncSheetDailyAction } from "@/app/actions/sales";
+import { env } from "@/lib/env";
 
 const verdictTone = { scale: "green", keep: "blue", watch: "amber", pause: "red", learning: "slate" } as const;
 
@@ -31,7 +34,7 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
     breakdownRows(ws.id, r.from, r.to, "age"),
     breakdownRows(ws.id, r.from, r.to, "gender"),
     breakdownRows(ws.id, r.from, r.to, "publisher_platform"),
-    lastSync(ws.id, "meta_ads"),
+    lastSync(ws.id, integrationStatus().find((s) => s.key === "meta_ads")!.configured ? "meta_ads" : "sheet_daily"),
     hasAnyAdData(ws.id),
     db.select().from(schema.actionRequests).where(and(eq(schema.actionRequests.workspaceId, ws.id), eq(schema.actionRequests.status, "pending"))).orderBy(desc(schema.actionRequests.createdAt)),
     db.select().from(schema.actionRequests).where(eq(schema.actionRequests.workspaceId, ws.id)).orderBy(desc(schema.actionRequests.createdAt)).limit(15),
@@ -40,6 +43,7 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
   const m = (v: number | null) => fmtMoney(v, lang, ws.currency);
   const locale = lang === "ru" ? "ru-RU" : "kk-KZ";
   const meta = integrationStatus().find((s) => s.key === "meta_ads")!;
+  const fromSheet = !meta.configured && !!env.sheetDaily.adsGid && isConfigured("sheet_daily");
   const baseline = { cpl: tot.cpl, ctr: tot.ctr };
   const adsWithVerdict = ads.filter((a) => a.m.impressions > 0).map((a) => ({ ...a, v: classifyAd(a.m, baseline) }));
   const best = [...adsWithVerdict].filter((a) => a.m.leads > 0).sort((a, b) => (a.m.cpl ?? 1e12) - (b.m.cpl ?? 1e12)).slice(0, 5);
@@ -57,11 +61,22 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
         right={
           <div className="flex flex-wrap items-center gap-2">
             <RangeFilter labels={t.range} current={r.key} from={r.from} to={r.to} />
-            <SyncMetaButton label={t.common.sync} disabled={session.mode === "demo" || !meta.configured} title={session.mode === "demo" ? "DEMO" : undefined} />
+            {fromSheet ? (
+              <ActionButton label={`⟳ ${t.common.sync}`} disabled={session.mode === "demo"} action={syncSheetDailyAction} />
+            ) : (
+              <SyncMetaButton label={t.common.sync} disabled={session.mode === "demo" || !meta.configured} title={session.mode === "demo" ? "DEMO" : undefined} />
+            )}
           </div>
         }
       />
-      {session.mode === "live" && !meta.configured && (
+      {session.mode === "live" && fromSheet && (
+        <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+          {L(lang,
+            "Дереккөз: Google Sheet («Таргет&Продажа»), сіз қолмен енгізген күндік жиынтықтар. Кампания/креатив бойынша бөлінбеген, аудитория бөлімдері жоқ. Тоқтату/бюджет әрекеттері Meta API қосылғанда ғана істейді.",
+            "Источник: Google Sheet («Таргет&Продажа»), дневные итоги, внесённые вручную. Без разбивки по кампаниям/креативам и аудиториям. Остановка/бюджет работают только после подключения Meta API.")}
+        </p>
+      )}
+      {session.mode === "live" && !meta.configured && !fromSheet && (
         <NotConnected title={`Meta Ads — ${t.common.notConnected}`} missing={meta.missing} note={L(lang, "Кілттер қосылғанша бұл бетте нақты дерек болмайды.", "Пока ключи не добавлены, реальных данных здесь не будет.")} />
       )}
       {sync?.status === "error" && <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{sync.message}</p>}
@@ -159,8 +174,8 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
                         {v && <td><Badge tone={verdictTone[v.verdict]}>{v.verdict}</Badge></td>}
                         {level === "ad" && <td><LinkAdSelect adMetaId={x.entity.metaId} creativeId={x.entity.creativeId} creatives={creativeOpts} /></td>}
                         <td>
-                          <ProposeMenu level={level} metaId={x.entity.metaId} name={x.entity.name} active={active} currentBudget={x.entity.dailyBudget}
-                            labels={{ pause: t.target.proposePause, activate: t.target.proposeActivate, budget: t.target.proposeBudget }} />
+                          {!x.entity.metaId.startsWith("sheet:") && <ProposeMenu level={level} metaId={x.entity.metaId} name={x.entity.name} active={active} currentBudget={x.entity.dailyBudget}
+                            labels={{ pause: t.target.proposePause, activate: t.target.proposeActivate, budget: t.target.proposeBudget }} />}
                         </td>
                       </tr>
                     );
