@@ -1,7 +1,8 @@
 import "server-only";
 import { db, schema } from "@/db";
-import { eq } from "drizzle-orm";
-import { env, requireConfigured } from "@/lib/env";
+import { and, desc, eq } from "drizzle-orm";
+import { runSync } from "@/lib/sync";
+import { env, requireConfigured, isConfigured } from "@/lib/env";
 import { parseCsv } from "@/lib/csv";
 import { todayIn } from "@/lib/dates";
 
@@ -204,4 +205,27 @@ export async function syncSheetDaily(workspaceId: number): Promise<{ days: numbe
   // Ad totals from the sheet only while the Meta API is not connected (Meta sync removes them).
   const adDays = env.sheetDaily.adsGid && !env.meta.accessToken ? await syncSheetAds(workspaceId, ws.currency, today) : 0;
   return { days: days.length, months, adDays };
+}
+
+const FRESH_MS = 3 * 60 * 60 * 1000;
+
+/**
+ * Pulls the sheet on page load when the last sheet sync is older than 3 hours (or never ran),
+ * so the owner does not have to press «Синхрондау». Live workspaces only; errors are recorded, never thrown.
+ */
+export async function ensureFreshSheet(ws: { id: number; mode: string }): Promise<void> {
+  if (ws.mode !== "live" || !isConfigured("sheet_daily")) return;
+  const last = await db.query.syncRuns.findFirst({
+    where: and(eq(schema.syncRuns.workspaceId, ws.id), eq(schema.syncRuns.kind, "sheet_daily")),
+    orderBy: desc(schema.syncRuns.startedAt),
+  });
+  if (last && Date.now() - last.startedAt.getTime() < FRESH_MS) return;
+  try {
+    await runSync(ws.id, "sheet_daily", async () => {
+      const r = await syncSheetDaily(ws.id);
+      return r.days + r.months + r.adDays;
+    });
+  } catch {
+    /* recorded in sync_runs; the page shows the error */
+  }
 }

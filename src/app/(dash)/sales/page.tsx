@@ -1,4 +1,5 @@
 import { and, between, desc, eq, gte, lte, inArray } from "drizzle-orm";
+import { ensureFreshSheet } from "@/lib/integrations/sheet-daily";
 import { db, schema } from "@/db";
 import { pageCtx } from "@/lib/workspace";
 import { getT } from "@/lib/i18n-server";
@@ -15,6 +16,7 @@ import { syncSheetsAction, syncSheetDailyAction, addExpense, deleteExpense } fro
 
 export default async function SalesPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const { ws, session } = await pageCtx();
+  await ensureFreshSheet(ws);
   const { t, lang } = await getT();
   const r = parseRange(await searchParams, ws.timezone);
   const from = new Date(`${r.from}T00:00:00+05:00`), to = new Date(`${r.to}T23:59:59.999+05:00`);
