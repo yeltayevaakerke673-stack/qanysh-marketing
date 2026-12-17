@@ -1,4 +1,5 @@
 import { pageCtx } from "@/lib/workspace";
+import { ensureFreshSheet } from "@/lib/integrations/sheet-daily";
 import { getT } from "@/lib/i18n-server";
 import { parseRange } from "@/lib/dates";
 import { overview, dailySeries, salesByCampaign, lastSync } from "@/lib/queries";
@@ -10,6 +11,7 @@ import { integrationStatus } from "@/lib/env";
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const { ws, session } = await pageCtx();
+  await ensureFreshSheet(ws);
   const { t, lang } = await getT();
   const r = parseRange(await searchParams, ws.timezone);
   const [o, series, byCamp, metaSync, sheetSync] = await Promise.all([
