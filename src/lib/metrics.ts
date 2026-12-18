@@ -51,14 +51,25 @@ export function sumTotals<T extends Partial<Totals>>(rows: T[]): Totals {
 }
 
 /**
- * Meta returns several overlapping lead action types. Use the aggregated "lead" when present,
- * otherwise the sum of on-site (lead forms) and pixel leads — never both, to avoid double counting.
+ * Leads = form/site leads + messaging conversations started (WhatsApp / Instagram Direct / Messenger).
+ * Meta's aggregated "lead" covers lead forms + pixel leads; when it's missing we sum those two instead
+ * (never both, to avoid double counting). Messaging campaigns report their result as
+ * "onsite_conversion.messaging_conversation_started_7d" ("Начало переписки"), which "lead" does not include.
  */
-export function leadsFromActions(actions: { action_type: string; value: string }[] | undefined): number {
-  if (!actions) return 0;
+export const MESSAGING_STARTED = "onsite_conversion.messaging_conversation_started_7d";
+
+export function leadParts(actions: { action_type: string; value: string }[] | undefined): { forms: number; messages: number } {
+  if (!actions) return { forms: 0, messages: 0 };
   const get = (k: string) => Number(actions.find((a) => a.action_type === k)?.value ?? 0);
-  if (actions.some((a) => a.action_type === "lead")) return get("lead");
-  return get("onsite_conversion.lead_grouped") + get("offsite_conversion.fb_pixel_lead");
+  const forms = actions.some((a) => a.action_type === "lead")
+    ? get("lead")
+    : get("onsite_conversion.lead_grouped") + get("offsite_conversion.fb_pixel_lead");
+  return { forms, messages: get(MESSAGING_STARTED) };
+}
+
+export function leadsFromActions(actions: { action_type: string; value: string }[] | undefined): number {
+  const p = leadParts(actions);
+  return p.forms + p.messages;
 }
 
 export function purchasesFromActions(actions: { action_type: string; value: string }[] | undefined): number {
