@@ -8,7 +8,7 @@ import { creativePerformance } from "@/lib/queries";
 import { addDays, todayIn } from "@/lib/dates";
 import { fmtMoney, fmtNum, fmtPct, fmtX } from "@/lib/format";
 import { L } from "@/lib/l";
-import { PageHeader, Section, Badge, Empty } from "@/components/ui";
+import { PageHeader, Section, Badge, Empty, NotConnected } from "@/components/ui";
 import { AiBriefForm, ManualCreativeForm } from "@/components/creative-forms";
 
 export default async function CreativeListPage() {
@@ -32,6 +32,15 @@ export default async function CreativeListPage() {
         subtitle={t.creative.textNote}
         right={<Link href="/creative/best" className="btn-secondary text-sm">🏆 {L(lang, "Бұрын жақсы өткен креативтер", "Лучшие креативы за всё время")}</Link>}
       />
+      {!isConfigured("llm") && (
+        <NotConnected
+          title={L(lang, "AI креатив жасау әзірге ҚОСЫЛМАҒАН", "AI-генерация креативов пока НЕ подключена")}
+          missing={["ANTHROPIC_API_KEY"]}
+          note={L(lang,
+            "Claude кілті Vercel-ге қосылғанда AI идеядан ТЗ, мәтін және POST/STORY макеттерін жасайды. Оған дейін тек қолмен ТЗ жасауға болады.",
+            "Когда ключ Claude будет добавлен в Vercel, AI будет делать ТЗ, тексты и макеты POST/STORY из идеи. До этого можно создавать ТЗ только вручную.")}
+        />
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title={`✨ ${t.creative.aiBrief}`}>
           <AiBriefForm
