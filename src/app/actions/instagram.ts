@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { db, schema } from "@/db";
 import { actionCtx, audit } from "@/lib/workspace";
@@ -123,4 +123,35 @@ export async function deleteIgAccount(id: number): Promise<Result> {
   await db.delete(schema.igAccounts).where(and(eq(schema.igAccounts.id, id), eq(schema.igAccounts.workspaceId, ctx.ws.id)));
   revalidatePath("/instagram");
   return { ok: true };
+}
+
+export async function importIgCsv(form: FormData): Promise<Result> {
+  const ctx = await actionCtx();
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "No file" };
+  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "File is larger than 5 MB" };
+  const { parseIgExport } = await import("@/lib/ig-export");
+  const parsed = parseIgExport(await file.text());
+  if (parsed.missingColumns.length)
+    return { ok: false, error: `Not a Meta Business Suite Instagram export. Missing columns: ${parsed.missingColumns.join(", ")}` };
+  if (!parsed.rows.length) return { ok: false, error: "No posts in the file" };
+  const now = new Date();
+  for (let i = 0; i < parsed.rows.length; i += 200) {
+    const chunk = parsed.rows.slice(i, i + 200).map((r) => ({ workspaceId: ctx.ws.id, ...r, importedAt: now }));
+    await db
+      .insert(schema.igPostStats)
+      .values(chunk)
+      .onConflictDoUpdate({
+        target: [schema.igPostStats.workspaceId, schema.igPostStats.postId],
+        set: {
+          username: sql`excluded.username`, caption: sql`excluded.caption`, postType: sql`excluded.post_type`,
+          publishedAt: sql`excluded.published_at`, permalink: sql`excluded.permalink`, durationSec: sql`excluded.duration_sec`,
+          views: sql`excluded.views`, reach: sql`excluded.reach`, likes: sql`excluded.likes`, shares: sql`excluded.shares`,
+          follows: sql`excluded.follows`, comments: sql`excluded.comments`, saves: sql`excluded.saves`, importedAt: now,
+        },
+      });
+  }
+  await audit(ctx, "instagram.csv_imported", { posts: parsed.rows.length, skipped: parsed.skipped });
+  revalidatePath("/instagram", "layout");
+  return { ok: true, data: { posts: parsed.rows.length } };
 }
