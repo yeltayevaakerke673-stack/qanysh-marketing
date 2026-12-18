@@ -12,6 +12,8 @@ import { ActionButton } from "@/components/forms";
 import { fetchIgAccount } from "@/app/actions/instagram";
 import { GroupedBars } from "@/components/charts";
 import { catLabels } from "@/lib/ig-labels";
+import { loadIgPostStats } from "@/lib/ig-stats";
+import { IgCsvUpload } from "@/components/IgCsvUpload";
 
 
 type Scores = { content: number | null; visual: number | null; offer: number | null };
@@ -42,6 +44,8 @@ export default async function InstagramPage() {
   const cats = catLabels(lang);
   const ig = integrationStatus().find((s) => s.key === "instagram")!;
   const compared = accounts.filter((a) => lastAnalysis(a.id)).slice(0, 8);
+  const own = await loadIgPostStats(ws.id);
+  const topPosts = [...own.posts].sort((a, b) => (b.reach ?? -1) - (a.reach ?? -1)).slice(0, 6);
 
   return (
     <div className="space-y-5">
@@ -50,6 +54,75 @@ export default async function InstagramPage() {
         subtitle={t.ig.apiLimit}
         right={<Link href="/instagram/posts" className="btn-primary">{L(lang, "📥 Өз посттарымыздың статистикасы (CSV)", "📥 Статистика наших постов (CSV)")}</Link>}
       />
+
+      <Section
+        title={L(lang, "📊 Біздің аккаунттар (CSV файлынан)", "📊 Наши аккаунты (из CSV)")}
+        right={own.importedAt ? <span className="text-xs text-slate-400">{L(lang, "Соңғы жүктеу", "Последняя загрузка")}: {fmtDateTime(own.importedAt, lang)}</span> : undefined}
+      >
+        {!own.posts.length ? (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">
+              {L(lang,
+                "Әзірге дерек жоқ. Meta Business Suite-тен жүктелген посттар файлын (CSV) осында таңдап, «Жүктеу» басыңыз. Instagram API қосылмаған, сондықтан деректер тек осы файлдан келеді.",
+                "Данных пока нет. Выберите здесь CSV-файл постов из Meta Business Suite и нажмите «Загрузить». Instagram API не подключён, данные берутся только из этого файла.")}
+            </p>
+            <IgCsvUpload
+              submit={L(lang, "Жүктеу", "Загрузить")}
+              hint={L(lang, "Meta Business Suite → Статистика → Экспорттау → Instagram → Публикации → CSV.", "Meta Business Suite → Статистика → Экспорт → Instagram → Публикации → CSV.")}
+            />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-3">
+              {own.accounts.map((a) => (
+                <Link key={a.username} href={`/instagram/posts?acc=${encodeURIComponent(a.username)}`} className="card block p-4">
+                  <div className="font-semibold">@{a.username}</div>
+                  <div className="text-xs text-slate-500">{fmtDateTime(a.from, lang)?.slice(0, 10)} — {fmtDateTime(a.to, lang)?.slice(0, 10)}</div>
+                  <div className="mt-2 grid grid-cols-2 gap-1 text-sm">
+                    <span>{L(lang, "Посттар", "Постов")}: <b>{a.posts}</b></span>
+                    <span>{L(lang, "Орт. охват", "Ср. охват")}: <b>{fmtNum(a.avgReach, lang)}</b></span>
+                    <span>{L(lang, "Көрулер", "Просмотры")}: <b>{fmtNum(a.views, lang)}</b></span>
+                    <span>{L(lang, "Жазылу", "Подписки")}: <b>{fmtNum(a.follows, lang)}</b></span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+            <div>
+              <div className="mb-2 text-sm font-semibold">{L(lang, "Ең көп охват жинаған посттар", "Посты с наибольшим охватом")}</div>
+              <div className="overflow-x-auto">
+                <table className="tbl">
+                  <thead>
+                    <tr><th>{L(lang, "Пост", "Пост")}</th><th>{L(lang, "Түрі", "Тип")}</th><th className="text-right">{L(lang, "Охват", "Охват")}</th><th className="text-right">ER %</th><th className="text-right">{L(lang, "Жазылу", "Подписки")}</th></tr>
+                  </thead>
+                  <tbody>
+                    {topPosts.map((p) => (
+                      <tr key={p.postId}>
+                        <td className="max-w-md">
+                          <div className="text-xs text-slate-500">@{p.username} · {fmtDateTime(p.publishedAt, lang)?.slice(0, 10)}</div>
+                          {p.permalink ? <a href={p.permalink} target="_blank" rel="noreferrer" className="line-clamp-1 text-brand-700 hover:underline">{p.caption || "—"}</a> : <span className="line-clamp-1">{p.caption || "—"}</span>}
+                        </td>
+                        <td className="text-xs">{p.postType ?? "—"}</td>
+                        <td className="text-right">{fmtNum(p.reach, lang)}</td>
+                        <td className="text-right">{p.er == null ? "—" : fmtNum(p.er, lang, 1)}</td>
+                        <td className="text-right">{fmtNum(p.follows, lang)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Link href="/instagram/posts" className="mt-2 inline-block text-sm text-brand-700 hover:underline">{L(lang, "Барлық посттар, сүзгілер және жаңа файл жүктеу →", "Все посты, фильтры и загрузка нового файла →")}</Link>
+            </div>
+          </div>
+        )}
+      </Section>
+
+      <p className="text-xs text-slate-500">
+        {ig.configured
+          ? null
+          : L(lang,
+              "Төмендегі бәсекелестер бөлімі: Instagram API қосылмаған, сондықтан «Жаңарту» батырмасы жұмыс істемейді. Бәсекелестерді AI арқылы талдау үшін Claude кілті де керек.",
+              "Раздел конкурентов ниже: Instagram API не подключён, кнопка «Обновить» не работает. Для AI-анализа конкурентов также нужен ключ Claude.")}
+      </p>
 
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
         <Section title={t.ig.add}>
