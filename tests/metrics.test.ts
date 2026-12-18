@@ -21,6 +21,9 @@ test("leads from Meta actions", () => {
   assert.equal(leadsFromActions([{ action_type: "lead", value: "7" }, { action_type: "onsite_conversion.lead_grouped", value: "7" }]), 7);
   assert.equal(leadsFromActions([{ action_type: "onsite_conversion.lead_grouped", value: "3" }, { action_type: "offsite_conversion.fb_pixel_lead", value: "2" }]), 5);
   assert.equal(leadsFromActions(undefined), 0);
+  // messaging campaigns (WhatsApp/Direct): "Начало переписки" counts as a lead
+  assert.equal(leadsFromActions([{ action_type: "onsite_conversion.messaging_conversation_started_7d", value: "1401" }]), 1401);
+  assert.equal(leadsFromActions([{ action_type: "lead", value: "4" }, { action_type: "onsite_conversion.messaging_conversation_started_7d", value: "10" }]), 14);
 });
 
 test("budget minor units", () => {
