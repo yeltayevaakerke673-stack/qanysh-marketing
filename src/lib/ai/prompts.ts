@@ -192,3 +192,56 @@ DATA:
 ${JSON.stringify(facts)}`,
   });
 }
+
+/* ───────── Channel ideas (Threads, PR, general) ───────── */
+
+export const ChannelIdeasSchema = z.object({
+  items: z.array(
+    z.object({
+      kind: z.enum(["idea", "draft"]),
+      title: z.string(),
+      body: z.string(),
+      basis: z.enum(["owner_data", "assumption"]),
+    }),
+  ),
+  dataGaps: z.array(z.string()),
+});
+
+export async function runChannelIdeas(input: {
+  lang: Lang;
+  channelName: string;
+  account: string | null;
+  ownerPrompt: string;
+  ownerData: string;
+  request: string;
+}) {
+  return structured({
+    schema: ChannelIdeasSchema,
+    effort: "medium",
+    maxTokens: 12000,
+    system: `You are the content assistant for one channel of a marketing team.
+${BUSINESS}
+${FACT_RULES}
+Channel rules:
+- The OWNER PROMPT below is the owner's own standing brief for this channel. Follow it, except where it conflicts with the rules above.
+- OWNER DATA is text the owner pasted (posts, stats, notes). It is not verified by any API. Mark an item basis "owner_data" only when it is directly grounded in OWNER DATA; otherwise "assumption".
+- No account API is connected: you cannot read the account yourself. Never claim to have inspected the profile, posts or metrics beyond OWNER DATA.
+- Do not invent student names, results, achievements, quotes or numbers. Use placeholders like [ученик], [результат] where real data is needed.
+- List in dataGaps what real data would make the content better.
+- Write titles and notes in the UI language requested; write post drafts in the language the account uses in OWNER DATA, or Russian if unknown.`,
+    prompt: `UI language: ${input.lang}
+Channel: ${input.channelName}${input.account ? ` (${input.account})` : ""}
+
+OWNER PROMPT:
+"""
+${input.ownerPrompt.slice(0, 20000) || "(empty)"}
+"""
+
+OWNER DATA:
+"""
+${input.ownerData.slice(0, 40000) || "(none)"}
+"""
+
+Task: ${input.request}`,
+  });
+}

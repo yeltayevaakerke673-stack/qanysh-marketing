@@ -45,7 +45,11 @@ export default async function InstagramPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t.nav.instagram} subtitle={t.ig.apiLimit} />
+      <PageHeader
+        title={t.nav.instagram}
+        subtitle={t.ig.apiLimit}
+        right={<Link href="/instagram/posts" className="btn-primary">{L(lang, "📥 Өз посттарымыздың статистикасы (CSV)", "📥 Статистика наших постов (CSV)")}</Link>}
+      />
       {session.mode === "live" && !ig.configured && <NotConnected title={`Instagram API — ${t.common.notConnected}`} missing={ig.missing} note={L(lang, "Кілтсіз де аккаунт қосып, скриншот арқылы талдауға болады.", "Без ключей можно добавить аккаунт и анализировать по скриншотам.")} />}
 
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">

@@ -478,3 +478,69 @@ export const auditLog = pgTable("audit_log", {
   detail: jsonb("detail").$type<Record<string, unknown>>(),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ───────────────────────────── Channels (Threads, PR) & ideas ───────────────────────────── */
+
+export type ChannelKey = "threads" | "pr";
+
+/** Owner-written brief for a channel: target account, the AI prompt, and data pasted by the owner. */
+export const channelBriefs = pgTable(
+  "channel_briefs",
+  {
+    id: serial("id").primaryKey(),
+    workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
+    channel: text("channel").$type<ChannelKey>().notNull(),
+    account: text("account"),
+    profileUrl: text("profile_url"),
+    prompt: text("prompt").notNull().default(""),
+    /** Free text pasted by the owner (posts, stats, notes). Shown and used as owner-provided, unverified. */
+    data: text("data").notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("channel_briefs_ws_channel").on(t.workspaceId, t.channel)],
+);
+
+export type IdeaChannel = ChannelKey | "instagram" | "ads" | "general";
+
+export const ideas = pgTable(
+  "ideas",
+  {
+    id: serial("id").primaryKey(),
+    workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
+    channel: text("channel").$type<IdeaChannel>().notNull(),
+    kind: text("kind").$type<"idea" | "draft">().notNull().default("idea"),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    /** What the idea is based on, e.g. "owner data" or "assumption". */
+    basis: text("basis"),
+    status: text("status").$type<"new" | "approved" | "used" | "rejected">().notNull().default("new"),
+    source: text("source").$type<"manual" | "ai">().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ideas_ws_status").on(t.workspaceId, t.status)],
+);
+
+/** Per-post lifetime stats of the owner's own Instagram accounts, imported from a Meta Business Suite CSV export. */
+export const igPostStats = pgTable(
+  "ig_post_stats",
+  {
+    id: serial("id").primaryKey(),
+    workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
+    postId: text("post_id").notNull(),
+    username: text("username").notNull(),
+    caption: text("caption"),
+    postType: text("post_type"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    permalink: text("permalink"),
+    durationSec: integer("duration_sec"),
+    views: integer("views"),
+    reach: integer("reach"),
+    likes: integer("likes"),
+    shares: integer("shares"),
+    follows: integer("follows"),
+    comments: integer("comments"),
+    saves: integer("saves"),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("ig_post_stats_ws_post").on(t.workspaceId, t.postId)],
+);
