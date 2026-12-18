@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { ensureFreshSheet } from "@/lib/integrations/sheet-daily";
+import { ensureFresh } from "@/lib/auto-sync";
+
+// First Meta pull on page load can take a while.
+export const maxDuration = 60;
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { pageCtx } from "@/lib/workspace";
@@ -23,7 +26,7 @@ const verdictTone = { scale: "green", keep: "blue", watch: "amber", pause: "red"
 
 export default async function TargetPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const { ws, session } = await pageCtx();
-  await ensureFreshSheet(ws);
+  await ensureFresh(ws);
   const { t, lang } = await getT();
   const sp = await searchParams;
   const r = parseRange(sp, ws.timezone);
