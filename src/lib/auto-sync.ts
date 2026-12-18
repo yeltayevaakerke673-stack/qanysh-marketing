@@ -35,7 +35,11 @@ export async function ensureFreshHistory(ws: { id: number; mode: string }): Prom
     where: and(eq(schema.syncRuns.workspaceId, ws.id), eq(schema.syncRuns.kind, "meta_history")),
     orderBy: desc(schema.syncRuns.startedAt),
   });
-  if (last && Date.now() - last.startedAt.getTime() < HISTORY_FRESH_MS) return;
+  const age = last ? Date.now() - last.startedAt.getTime() : Infinity;
+  // A run left "running" was cut off by the function time limit: retry it after 10 minutes instead of waiting a day.
+  // An error is retried after 1 hour.
+  const wait = !last ? 0 : last.status === "running" ? 10 * 60 * 1000 : last.status === "error" ? 60 * 60 * 1000 : HISTORY_FRESH_MS;
+  if (age < wait) return;
   try {
     await runSync(ws.id, "meta_history", async () => (await syncAdHistory(ws.id)).rows);
   } catch {

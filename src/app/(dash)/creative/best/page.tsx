@@ -13,7 +13,8 @@ import { ActionButton } from "@/components/forms";
 import { syncHistoryAction } from "@/app/actions/target";
 
 // First all-time pull can take a while.
-export const maxDuration = 60;
+// The all-time Meta history pull can take a few minutes on first run.
+export const maxDuration = 300;
 
 const MIN_LEADS = 5;
 const isStatic = (t: string | null) => t !== "VIDEO";

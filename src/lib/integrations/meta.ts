@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { env, requireConfigured } from "@/lib/env";
 import { budgetFromMeta, budgetToMeta, leadsFromActions, purchasesFromActions } from "@/lib/metrics";
@@ -280,24 +280,36 @@ type CreativeInfo = { creative?: { object_type?: string; image_url?: string; thu
 const CREATIVE_FIELDS = "creative.thumbnail_width(600).thumbnail_height(600){object_type,image_url,thumbnail_url,title,body}";
 
 /** Creative image + text for many ads; ads Meta no longer returns (deleted) are skipped. */
+/** Runs fn over items with at most `limit` in flight. */
+async function pool<T>(items: T[], limit: number, fn: (x: T) => Promise<void>) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) await fn(items[i++]);
+  }));
+}
+
 async function creativesFor(ids: string[]): Promise<Map<string, CreativeInfo["creative"]>> {
   const out = new Map<string, CreativeInfo["creative"]>();
-  for (let i = 0; i < ids.length; i += 50) {
-    const chunk = ids.slice(i, i + 50);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50));
+  const failed: string[] = [];
+  await pool(chunks, 4, async (chunk) => {
     try {
       const r = await graph<Record<string, CreativeInfo>>("", { ids: chunk.join(","), fields: CREATIVE_FIELDS });
       for (const [id, v] of Object.entries(r)) out.set(id, v.creative);
     } catch {
-      for (const id of chunk) {
-        try {
-          const v = await graph<CreativeInfo>(id, { fields: CREATIVE_FIELDS });
-          out.set(id, v.creative);
-        } catch {
-          /* ad deleted or not accessible: keep numbers, no image */
-        }
-      }
+      failed.push(...chunk);
     }
-  }
+  });
+  // A batch fails as a whole when one ad in it is deleted; retry those ads one by one, in parallel.
+  await pool(failed, 10, async (id) => {
+    try {
+      const v = await graph<CreativeInfo>(id, { fields: CREATIVE_FIELDS });
+      out.set(id, v.creative);
+    } catch {
+      /* ad deleted or not accessible: keep numbers, no image */
+    }
+  });
   return out;
 }
 
@@ -309,9 +321,10 @@ export async function syncAdHistory(workspaceId: number): Promise<{ rows: number
     fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions",
   });
   const creatives = await creativesFor(rows.map((r) => r.ad_id));
-  for (const r of rows) {
+  const now = new Date();
+  const values = rows.map((r) => {
     const cr = creatives.get(r.ad_id);
-    const v = {
+    return {
       workspaceId,
       adMetaId: r.ad_id,
       name: r.ad_name ?? r.ad_id,
@@ -327,9 +340,22 @@ export async function syncAdHistory(workspaceId: number): Promise<{ rows: number
       impressions: Number(r.impressions ?? 0),
       clicks: Number(r.clicks ?? 0),
       leads: leadsFromActions(r.actions),
-      updatedAt: new Date(),
+      updatedAt: now,
     };
-    await db.insert(schema.adHistory).values(v).onConflictDoUpdate({ target: [schema.adHistory.workspaceId, schema.adHistory.adMetaId], set: v });
+  });
+  const ex = (c: string) => sql.raw(`excluded.${c}`);
+  for (let i = 0; i < values.length; i += 200) {
+    await db
+      .insert(schema.adHistory)
+      .values(values.slice(i, i + 200))
+      .onConflictDoUpdate({
+        target: [schema.adHistory.workspaceId, schema.adHistory.adMetaId],
+        set: {
+          name: ex("name"), campaignName: ex("campaign_name"), adsetName: ex("adset_name"), objectType: ex("object_type"),
+          imageUrl: ex("image_url"), title: ex("title"), body: ex("body"), dateStart: ex("date_start"), dateStop: ex("date_stop"),
+          spend: ex("spend"), impressions: ex("impressions"), clicks: ex("clicks"), leads: ex("leads"), updatedAt: ex("updated_at"),
+        },
+      });
   }
   return { rows: rows.length };
 }
