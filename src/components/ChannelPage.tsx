@@ -57,7 +57,7 @@ export async function ChannelPage({ channel }: { channel: ChannelKey }) {
           <div className="grid gap-2 md:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">
               {L(lang, "Аккаунт", "Аккаунт")}
-              <input className="input mt-1" name="account" defaultValue={brief.account ?? ""} placeholder="@..." />
+              <input className="input mt-1" name="account" maxLength={200} defaultValue={brief.account ?? ""} placeholder="@..." />
             </label>
             <label className="text-xs font-semibold text-slate-600">
               {L(lang, "Сілтеме", "Ссылка")}
@@ -70,7 +70,9 @@ export async function ChannelPage({ channel }: { channel: ChannelKey }) {
           </label>
           <label className="block text-xs font-semibold text-slate-600">
             {L(lang, "Деректер: посттар, статистика, ескертпелер (көшіріп қойыңыз)", "Данные: посты, статистика, заметки (вставьте текстом)")}
-            <textarea className="input mt-1 h-40 text-xs" name="data" defaultValue={brief.data} placeholder={L(lang, "Мысалы: соңғы посттардың мәтіні және лайк/жауап саны", "Например: тексты последних постов и число лайков/ответов")} />
+            <textarea className="input mt-1 h-40 text-xs" name="data" defaultValue={brief.data} placeholder={channel === "pr"
+              ? L(lang, "Блогерлер мен серіктестер тізімі: аты, сілтемесі, жазылушылар, бағасы, бұрынғы нәтижелер", "Список блогеров и партнёров: имя, ссылка, подписчики, стоимость, прошлые результаты")
+              : L(lang, "Мысалы: соңғы посттардың мәтіні және лайк/жауап саны", "Например: тексты последних постов и число лайков/ответов")} />
           </label>
         </ActionForm>
       </Section>
