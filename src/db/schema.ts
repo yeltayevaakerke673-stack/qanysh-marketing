@@ -150,6 +150,31 @@ export const adInsightsDaily = pgTable(
   ],
 );
 
+/** Lifetime totals per ad from Meta (all time), used to study what worked before. */
+export const adHistory = pgTable(
+  "ad_history",
+  {
+    id: serial("id").primaryKey(),
+    workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
+    adMetaId: text("ad_meta_id").notNull(),
+    name: text("name").notNull(),
+    campaignName: text("campaign_name"),
+    adsetName: text("adset_name"),
+    objectType: text("object_type"),
+    imageUrl: text("image_url"),
+    title: text("title"),
+    body: text("body"),
+    dateStart: date("date_start"),
+    dateStop: date("date_stop"),
+    spend: money("spend").notNull().default(0),
+    impressions: bigint("impressions", { mode: "number" }).notNull().default(0),
+    clicks: bigint("clicks", { mode: "number" }).notNull().default(0),
+    leads: integer("leads").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("ad_history_ws_ad").on(t.workspaceId, t.adMetaId)],
+);
+
 /** Audience breakdowns (age / gender / platform) per adset and day. */
 export const adInsightsBreakdowns = pgTable(
   "ad_insights_breakdowns",

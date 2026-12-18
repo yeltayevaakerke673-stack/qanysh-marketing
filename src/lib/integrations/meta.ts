@@ -263,3 +263,73 @@ export async function refreshEntityStatus(workspaceId: number, level: "campaign"
   await db.update(table).set(set).where(and(eq(table.workspaceId, workspaceId), eq(table.metaId, metaId)));
 }
 
+
+type HistoryRow = {
+  ad_id: string;
+  ad_name?: string;
+  campaign_name?: string;
+  adset_name?: string;
+  date_start?: string;
+  date_stop?: string;
+  spend?: string;
+  impressions?: string;
+  clicks?: string;
+  actions?: Action[];
+};
+type CreativeInfo = { creative?: { object_type?: string; image_url?: string; thumbnail_url?: string; title?: string; body?: string } };
+const CREATIVE_FIELDS = "creative.thumbnail_width(600).thumbnail_height(600){object_type,image_url,thumbnail_url,title,body}";
+
+/** Creative image + text for many ads; ads Meta no longer returns (deleted) are skipped. */
+async function creativesFor(ids: string[]): Promise<Map<string, CreativeInfo["creative"]>> {
+  const out = new Map<string, CreativeInfo["creative"]>();
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    try {
+      const r = await graph<Record<string, CreativeInfo>>("", { ids: chunk.join(","), fields: CREATIVE_FIELDS });
+      for (const [id, v] of Object.entries(r)) out.set(id, v.creative);
+    } catch {
+      for (const id of chunk) {
+        try {
+          const v = await graph<CreativeInfo>(id, { fields: CREATIVE_FIELDS });
+          out.set(id, v.creative);
+        } catch {
+          /* ad deleted or not accessible: keep numbers, no image */
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** All-time totals per ad (Meta keeps up to 37 months), with creative image and text. Read-only. */
+export async function syncAdHistory(workspaceId: number): Promise<{ rows: number }> {
+  const rows = await paged<HistoryRow>(`${actId()}/insights`, {
+    level: "ad",
+    date_preset: "maximum",
+    fields: "ad_id,ad_name,campaign_name,adset_name,spend,impressions,clicks,actions",
+  });
+  const creatives = await creativesFor(rows.map((r) => r.ad_id));
+  for (const r of rows) {
+    const cr = creatives.get(r.ad_id);
+    const v = {
+      workspaceId,
+      adMetaId: r.ad_id,
+      name: r.ad_name ?? r.ad_id,
+      campaignName: r.campaign_name ?? null,
+      adsetName: r.adset_name ?? null,
+      objectType: cr?.object_type ?? null,
+      imageUrl: cr?.image_url ?? cr?.thumbnail_url ?? null,
+      title: cr?.title ?? null,
+      body: cr?.body ?? null,
+      dateStart: r.date_start ?? null,
+      dateStop: r.date_stop ?? null,
+      spend: Number(r.spend ?? 0),
+      impressions: Number(r.impressions ?? 0),
+      clicks: Number(r.clicks ?? 0),
+      leads: leadsFromActions(r.actions),
+      updatedAt: new Date(),
+    };
+    await db.insert(schema.adHistory).values(v).onConflictDoUpdate({ target: [schema.adHistory.workspaceId, schema.adHistory.adMetaId], set: v });
+  }
+  return { rows: rows.length };
+}
