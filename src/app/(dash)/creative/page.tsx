@@ -27,7 +27,11 @@ export default async function CreativeListPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t.nav.creative} subtitle={t.creative.textNote} />
+      <PageHeader
+        title={t.nav.creative}
+        subtitle={t.creative.textNote}
+        right={<Link href="/creative/best" className="btn-secondary text-sm">🏆 {L(lang, "Бұрын жақсы өткен креативтер", "Лучшие креативы за всё время")}</Link>}
+      />
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title={`✨ ${t.creative.aiBrief}`}>
           <AiBriefForm

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { actionCtx, audit } from "@/lib/workspace";
-import { executeActionRequest, refreshEntityStatus, syncMeta } from "@/lib/integrations/meta";
+import { executeActionRequest, refreshEntityStatus, syncMeta, syncAdHistory } from "@/lib/integrations/meta";
 import { isConfigured, NotConfiguredError } from "@/lib/env";
 import { buildFacts } from "@/lib/ai/facts";
 import { runTargetAnalysis } from "@/lib/ai/prompts";
@@ -23,6 +23,19 @@ export async function syncMetaAction(): Promise<Result<{ rows: number }>> {
   try {
     const rows = await runSync(ctx.ws.id, "meta_ads", async () => (await syncMeta(ctx.ws.id)).rows);
     revalidatePath("/", "layout");
+    return { ok: true, data: { rows } };
+  } catch (e) {
+    return { ok: false, error: errMsg(e) };
+  }
+}
+
+export async function syncHistoryAction(): Promise<Result<{ rows: number }>> {
+  const ctx = await actionCtx();
+  if (ctx.ws.mode === "demo") return { ok: false, error: "DEMO: real sync is disabled in demo mode." };
+  if (!isConfigured("meta_ads")) return { ok: false, error: "Meta Ads is not connected (META_ACCESS_TOKEN, META_AD_ACCOUNT_ID)." };
+  try {
+    const rows = await runSync(ctx.ws.id, "meta_history", async () => (await syncAdHistory(ctx.ws.id)).rows);
+    revalidatePath("/creative/best");
     return { ok: true, data: { rows } };
   } catch (e) {
     return { ok: false, error: errMsg(e) };
