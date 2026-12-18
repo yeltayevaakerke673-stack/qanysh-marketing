@@ -73,6 +73,12 @@ export const env = {
     adsGid: v("SHEET_ADS_GID") ?? "354395443",
     project: v("SHEET_PROJECT") ?? "Астана",
   },
+  /** Content plan tabs in the same Google Sheet, "Name:gid" comma-separated. */
+  contentPlanTabs: (v("CONTENT_PLAN_TABS") ?? "Астана:7101,Онлайн ҰБТ:7102")
+    .split(",")
+    .map((x) => x.split(":").map((s) => s.trim()))
+    .filter((x) => x.length === 2 && x[0] && /^\d+$/.test(x[1]))
+    .map(([name, gid]) => ({ name, gid })),
   crmCurrency: v("CRM_CURRENCY") ?? "KZT",
   /** CRM-currency units per 1 unit of the Meta ad account currency (e.g. 460 ₸ per $). Used only when they differ. */
   fxCrmPerAdCurrency: v("FX_CRM_PER_AD_CURRENCY") ? Number(v("FX_CRM_PER_AD_CURRENCY")) : undefined,
