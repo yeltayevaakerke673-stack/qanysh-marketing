@@ -309,6 +309,7 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
         )}
       </Section>
 
+      {isConfigured("llm") && (
       <Section title={`✨ ${t.target.aiAnalyst}`}>
         <TargetAnalyst
           from={r.from}
@@ -325,6 +326,7 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
           }}
         />
       </Section>
+      )}
     </div>
   );
 }

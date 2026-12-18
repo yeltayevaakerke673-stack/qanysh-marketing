@@ -17,7 +17,7 @@ export default async function SettingsPage() {
   const { ws } = await pageCtx();
   const { t, lang } = await getT();
   // Only integrations in use are shown; optional ones appear once their keys are set.
-  const ALWAYS: IntegrationKey[] = ["meta_ads", "sheet_daily", "llm"];
+  const ALWAYS: IntegrationKey[] = ["meta_ads", "sheet_daily"];
   const allStatus = integrationStatus();
   const status = allStatus.filter((s) => ALWAYS.includes(s.key) || s.configured);
   const sheetsApiOn = allStatus.find((s) => s.key === "google_sheets")?.configured;
