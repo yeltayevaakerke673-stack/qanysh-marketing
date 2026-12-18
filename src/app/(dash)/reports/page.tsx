@@ -48,7 +48,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t.nav.reports} subtitle={isConfigured("llm") ? undefined : `${t.common.keyNeeded}: ANTHROPIC_API_KEY — ${L(lang, "есепте тек фактілер болады", "в отчёте будут только факты")}`} />
+      <PageHeader title={t.nav.reports} subtitle={undefined} />
       <Section>
         <GenerateReportButtons
           labels={{ generate: t.reports.generate }}
@@ -98,7 +98,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               </p>
             </Section>
 
-            {ai?.error && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{ai.error}</p>}
+            {isConfigured("llm") && ai?.error && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{ai.error}</p>}
             {ai && !ai.error && (
               <>
                 <Section title={`✨ AI Marketing Analyst`}>

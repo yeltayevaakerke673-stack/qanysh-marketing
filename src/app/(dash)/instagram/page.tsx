@@ -3,7 +3,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { pageCtx } from "@/lib/workspace";
 import { getT } from "@/lib/i18n-server";
-import { integrationStatus } from "@/lib/env";
+import { integrationStatus, isConfigured } from "@/lib/env";
 import { fmtNum, fmtDateTime } from "@/lib/format";
 import { L } from "@/lib/l";
 import { PageHeader, Section, Empty, Badge } from "@/components/ui";
@@ -120,14 +120,15 @@ export default async function InstagramPage() {
         {ig.configured
           ? null
           : L(lang,
-              "Төмендегі бәсекелестер бөлімі: Instagram API қосылмаған, сондықтан «Жаңарту» батырмасы жұмыс істемейді. Бәсекелестерді AI арқылы талдау үшін Claude кілті де керек.",
-              "Раздел конкурентов ниже: Instagram API не подключён, кнопка «Обновить» не работает. Для AI-анализа конкурентов также нужен ключ Claude.")}
+              "Төмендегі бәсекелестер бөлімі: Instagram API қосылмаған, сондықтан «Жаңарту» батырмасы жұмыс істемейді.",
+              "Раздел конкурентов ниже: Instagram API не подключён, кнопка «Обновить» не работает.")}
       </p>
 
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
         <Section title={t.ig.add}>
           <AddIgForm l={{ add: t.ig.add }} cats={Object.entries(cats).map(([value, label]) => ({ value, label }))} />
         </Section>
+        {isConfigured("llm") && (
         <Section title={t.ig.compare}>
           {compared.length < 2 ? (
             <Empty text={L(lang, "Салыстыру үшін кемінде 2 аккаунтты AI арқылы талдаңыз.", "Для сравнения проанализируйте хотя бы 2 аккаунта.")} />
@@ -149,6 +150,7 @@ export default async function InstagramPage() {
             </>
           )}
         </Section>
+        )}
       </div>
 
       <Section title={t.ig.accounts}>

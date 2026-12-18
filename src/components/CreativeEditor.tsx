@@ -175,11 +175,14 @@ export function CreativeEditor({
           </select>
           <label className="label">Overlay {Math.round(cfg.overlay * 100)}%</label>
           <input type="range" min={0} max={90} value={Math.round(cfg.overlay * 100)} onChange={(e) => set("overlay", Number(e.target.value) / 100)} className="w-full" />
-          <textarea className="input text-xs" rows={2} placeholder="Background prompt (EN)" value={bgPrompt} onChange={(e) => setBgPrompt(e.target.value)} />
-          <button className="btn-secondary w-full justify-center" disabled={pending || !imageReady} onClick={genBg} title={imageReady ? undefined : labels.keyNeeded}>
-            ✨ {labels.genBackground}
-          </button>
-          {!imageReady && <p className="text-xs text-amber-700">{labels.keyNeeded}: OPENAI_API_KEY</p>}
+          {imageReady && (
+            <>
+              <textarea className="input text-xs" rows={2} placeholder="Background prompt (EN)" value={bgPrompt} onChange={(e) => setBgPrompt(e.target.value)} />
+              <button className="btn-secondary w-full justify-center" disabled={pending} onClick={genBg}>
+                ✨ {labels.genBackground}
+              </button>
+            </>
+          )}
         </div>
 
         <div className="card space-y-2">

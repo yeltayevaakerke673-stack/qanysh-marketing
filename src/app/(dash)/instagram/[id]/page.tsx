@@ -41,7 +41,7 @@ export default async function IgAccountPage({ params }: { params: Promise<{ id: 
           <div className="flex flex-wrap gap-2">
             <a href={acc.url} target="_blank" rel="noreferrer" className="btn-secondary">Instagram ↗</a>
             <ActionButton label={t.ig.fetch} disabled={session.mode === "demo" || !isConfigured("instagram")} action={async () => { "use server"; return fetchIgAccount(aid); }} />
-            <ActionButton className="btn-primary" label={`✨ ${t.ig.analyze}`} disabled={!isConfigured("llm")} title={isConfigured("llm") ? undefined : "ANTHROPIC_API_KEY"} action={async () => { "use server"; return analyzeIgAccount(aid); }} />
+            {isConfigured("llm") && <ActionButton className="btn-primary" label={`✨ ${t.ig.analyze}`} action={async () => { "use server"; return analyzeIgAccount(aid); }} />}
             <ActionButton label={t.common.delete} confirmText="Delete?" action={async () => { "use server"; return deleteIgAccount(aid); }} />
           </div>
         }
@@ -73,6 +73,7 @@ export default async function IgAccountPage({ params }: { params: Promise<{ id: 
         </Section>
       </div>
 
+      {isConfigured("llm") && (
       <Section title={`✨ AI — 13 ${L(lang, "пункт", "пунктов")}`} right={analysis && <span className="text-xs text-slate-500">{fmtDateTime(analysis.createdAt, lang)} · {t.common.source}: {analysis.dataSources.join(", ")}</span>}>
         {!r ? <Empty text={t.common.noData} /> : (
           <div className="space-y-4">
@@ -106,6 +107,7 @@ export default async function IgAccountPage({ params }: { params: Promise<{ id: 
           </div>
         )}
       </Section>
+      )}
 
       <Section title={L(lang, "Соңғы посттар (API)", "Последние посты (API)")}>
         {media.length === 0 ? <Empty text={t.common.noData} /> : (
