@@ -51,7 +51,7 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
   const fromSheet = !meta.configured && !!env.sheetDaily.adsGid && isConfigured("sheet_daily");
   const baseline = { cpl: tot.cpl, ctr: tot.ctr };
   const adsWithVerdict = ads.filter((a) => a.m.impressions > 0).map((a) => ({ ...a, v: classifyAd(a.m, baseline) }));
-  const best = [...adsWithVerdict].filter((a) => a.m.leads > 0).sort((a, b) => (a.m.cpl ?? 1e12) - (b.m.cpl ?? 1e12)).slice(0, 5);
+  const best = [...adsWithVerdict].filter((a) => a.m.leads >= 3).sort((a, b) => (a.m.cpl ?? 1e12) - (b.m.cpl ?? 1e12)).slice(0, 5);
   const liveAds = ads.filter((a) => a.entity.effectiveStatus === "ACTIVE").sort((a, b) => b.m.spend - a.m.spend);
   const worst = adsWithVerdict.filter((a) => a.v.verdict === "pause" || a.v.verdict === "watch").sort((a, b) => b.m.spend - a.m.spend).slice(0, 5);
   const qs = (extra: Record<string, string>) => new URLSearchParams({ ...sp, ...extra }).toString();
