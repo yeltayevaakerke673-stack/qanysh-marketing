@@ -10,6 +10,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
   const { t, lang } = await getT();
   const items = [
     { href: "/", label: t.nav.overview, icon: "◎" },
+    { href: "/problems", label: lang === "ru" ? "Проблемы" : "Проблемалар", icon: "🚨" },
     { href: "/target", label: t.nav.target, icon: "🎯" },
     { href: "/creative", label: t.nav.creative, icon: "🎨" },
     { href: "/instagram", label: t.nav.instagram, icon: "📊" },
