@@ -52,6 +52,7 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
   const baseline = { cpl: tot.cpl, ctr: tot.ctr };
   const adsWithVerdict = ads.filter((a) => a.m.impressions > 0).map((a) => ({ ...a, v: classifyAd(a.m, baseline) }));
   const best = [...adsWithVerdict].filter((a) => a.m.leads > 0).sort((a, b) => (a.m.cpl ?? 1e12) - (b.m.cpl ?? 1e12)).slice(0, 5);
+  const liveAds = ads.filter((a) => a.entity.effectiveStatus === "ACTIVE").sort((a, b) => b.m.spend - a.m.spend);
   const worst = adsWithVerdict.filter((a) => a.v.verdict === "pause" || a.v.verdict === "watch").sort((a, b) => b.m.spend - a.m.spend).slice(0, 5);
   const qs = (extra: Record<string, string>) => new URLSearchParams({ ...sp, ...extra }).toString();
   const creativeOpts = creatives.map((c) => ({ id: c.id, label: `ТЗ №${c.number} ${c.title}`.slice(0, 40) }));
@@ -188,6 +189,35 @@ export default async function TargetPage({ searchParams }: { searchParams: Promi
                 </tbody>
               </table>
             </div>
+          </Section>
+
+          <Section title={`🖼 ${L(lang, "Қазір жүріп тұрған креативтер", "Активные креативы")} (${liveAds.length})`}>
+            {liveAds.length === 0 ? <Empty text={t.common.noData} /> : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {liveAds.map((a) => {
+                  const v = a.m.impressions > 0 ? classifyAd(a.m, baseline) : null;
+                  return (
+                    <div key={a.entity.metaId} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                      {a.entity.thumbnailUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={a.entity.thumbnailUrl} alt={a.entity.name} loading="lazy" referrerPolicy="no-referrer" className="aspect-[4/5] w-full bg-slate-100 object-cover" />
+                      ) : (
+                        <div className="flex aspect-[4/5] w-full items-center justify-center bg-slate-100 text-xs text-slate-400">{L(lang, "Сурет жоқ", "Нет изображения")}</div>
+                      )}
+                      <div className="space-y-1 p-2.5 text-xs">
+                        <div className="truncate font-semibold text-slate-800" title={a.entity.name}>{a.entity.name}</div>
+                        <div className="truncate text-slate-500" title={a.parentName ?? ""}>{a.parentName}</div>
+                        <div className="flex justify-between text-slate-600"><span>{t.kpi.spend}</span><span className="font-medium">{m(a.m.spend)}</span></div>
+                        <div className="flex justify-between text-slate-600"><span>{t.kpi.leads}</span><span className="font-medium">{fmtNum(a.m.leads, lang)}</span></div>
+                        <div className="flex justify-between text-slate-600"><span>CPL</span><span className="font-medium">{m(a.m.cpl)}</span></div>
+                        <div className="flex justify-between text-slate-600"><span>CTR</span><span className="font-medium">{fmtPct(a.m.ctr, lang)}</span></div>
+                        {v && <Badge tone={verdictTone[v.verdict]}>{v.verdict}</Badge>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </Section>
 
           <div className="grid gap-4 lg:grid-cols-2">
