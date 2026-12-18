@@ -139,10 +139,10 @@ export async function syncMeta(workspaceId: number, days = 35): Promise<{ rows: 
   }
 
   const adsList = await paged<Record<string, unknown>>(`${actId()}/ads`, {
-    fields: "id,name,adset_id,campaign_id,status,effective_status,creative{id,thumbnail_url}",
+    fields: "id,name,adset_id,campaign_id,status,effective_status,creative.thumbnail_width(600).thumbnail_height(600){id,thumbnail_url,image_url}",
   });
   for (const a of adsList) {
-    const cr = a.creative as { id?: string; thumbnail_url?: string } | undefined;
+    const cr = a.creative as { id?: string; thumbnail_url?: string; image_url?: string } | undefined;
     const v = {
       workspaceId,
       metaId: String(a.id),
@@ -152,7 +152,8 @@ export async function syncMeta(workspaceId: number, days = 35): Promise<{ rows: 
       status: a.status as string,
       effectiveStatus: a.effective_status as string,
       metaCreativeId: cr?.id ?? null,
-      thumbnailUrl: cr?.thumbnail_url ?? null,
+      // Full image for image ads, 600px preview for video/carousel ads. Meta CDN links expire; every sync refreshes them.
+      thumbnailUrl: cr?.image_url ?? cr?.thumbnail_url ?? null,
       updatedAt: new Date(),
     };
     // creativeId (link to Creative Studio) is user-managed and must not be overwritten by sync.
