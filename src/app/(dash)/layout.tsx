@@ -14,6 +14,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
     { href: "/target", label: t.nav.target, icon: "🎯" },
     { href: "/creative", label: t.nav.creative, icon: "🎨" },
     { href: "/instagram", label: t.nav.instagram, icon: "📊" },
+    { href: "/content-plan", label: lang === "ru" ? "Контент-план" : "Контент-план", icon: "🗓" },
     { href: "/threads", label: lang === "ru" ? "Threads" : "Тредс", icon: "🧵" },
     { href: "/pr", label: lang === "ru" ? "PR" : "PR бөлімі", icon: "📣" },
     { href: "/ideas", label: lang === "ru" ? "Идеи" : "Идеялар", icon: "💡" },
