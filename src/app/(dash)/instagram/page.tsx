@@ -6,7 +6,7 @@ import { getT } from "@/lib/i18n-server";
 import { integrationStatus } from "@/lib/env";
 import { fmtNum, fmtDateTime } from "@/lib/format";
 import { L } from "@/lib/l";
-import { PageHeader, Section, Empty, Badge, NotConnected } from "@/components/ui";
+import { PageHeader, Section, Empty, Badge } from "@/components/ui";
 import { AddIgForm } from "@/components/ig-forms";
 import { ActionButton } from "@/components/forms";
 import { fetchIgAccount } from "@/app/actions/instagram";
@@ -50,7 +50,6 @@ export default async function InstagramPage() {
         subtitle={t.ig.apiLimit}
         right={<Link href="/instagram/posts" className="btn-primary">{L(lang, "📥 Өз посттарымыздың статистикасы (CSV)", "📥 Статистика наших постов (CSV)")}</Link>}
       />
-      {session.mode === "live" && !ig.configured && <NotConnected title={`Instagram API — ${t.common.notConnected}`} missing={ig.missing} note={L(lang, "Кілтсіз де аккаунт қосып, скриншот арқылы талдауға болады.", "Без ключей можно добавить аккаунт и анализировать по скриншотам.")} />}
 
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
         <Section title={t.ig.add}>

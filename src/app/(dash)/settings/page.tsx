@@ -16,7 +16,11 @@ import { UploadAssetForm } from "@/components/creative-forms";
 export default async function SettingsPage() {
   const { ws } = await pageCtx();
   const { t, lang } = await getT();
-  const status = integrationStatus();
+  // Only integrations in use are shown; optional ones appear once their keys are set.
+  const ALWAYS: IntegrationKey[] = ["meta_ads", "sheet_daily", "llm"];
+  const allStatus = integrationStatus();
+  const status = allStatus.filter((s) => ALWAYS.includes(s.key) || s.configured);
+  const sheetsApiOn = allStatus.find((s) => s.key === "google_sheets")?.configured;
   const [kit, logos, mapping, integ, runs] = await Promise.all([
     db.query.brandKits.findFirst({ where: eq(schema.brandKits.workspaceId, ws.id) }),
     db.select({ id: schema.assets.id, name: schema.assets.name }).from(schema.assets).where(and(eq(schema.assets.workspaceId, ws.id), eq(schema.assets.kind, "logo"))),
@@ -24,7 +28,7 @@ export default async function SettingsPage() {
     db.select().from(schema.integrations).where(eq(schema.integrations.workspaceId, ws.id)),
     db.select().from(schema.syncRuns).where(eq(schema.syncRuns.workspaceId, ws.id)).orderBy(desc(schema.syncRuns.startedAt)).limit(10),
   ]);
-  const figmaOn = status.find((s) => s.key === "figma")?.configured;
+  const figmaOn = allStatus.find((s) => s.key === "figma")?.configured;
   let frames: { id: string; name: string; page: string }[] = [];
   let figmaErr: string | null = null;
   if (figmaOn) { try { frames = (await listBrandFrames()).slice(0, 30); } catch (e) { figmaErr = errMsg(e); } }
@@ -94,10 +98,10 @@ export default async function SettingsPage() {
         )}
       </Section>
 
-      <Section title={t.settings.sheetsMapping}>
+      {sheetsApiOn && <Section title={t.settings.sheetsMapping}>
         <p className="mb-2 text-xs text-slate-500">{L(lang, "Кестедегі баған тақырыптарын жазыңыз (регистр маңызды емес). Ауқым:", "Укажите заголовки столбцов вашей таблицы (регистр не важен). Диапазоны:")} <code>{env.google.leadsRange}</code>, <code>{env.google.salesRange}</code></p>
         <SheetsMappingForm l={l} mapping={mapping as { leads: Record<string, string>; sales: Record<string, string> }} leadFields={LEAD_FIELDS} saleFields={SALE_FIELDS} />
-      </Section>
+      </Section>}
 
       <Section title={L(lang, "Синхрондау журналы", "Журнал синхронизаций")}>
         {runs.length === 0 ? <p className="text-sm text-slate-500">{t.common.noData}</p> : (
