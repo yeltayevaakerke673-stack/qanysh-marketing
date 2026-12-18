@@ -234,7 +234,7 @@ Channel: ${input.channelName}${input.account ? ` (${input.account})` : ""}
 
 OWNER PROMPT:
 """
-${input.ownerPrompt.slice(0, 20000) || "(empty)"}
+${input.ownerPrompt.slice(0, 60000) || "(empty)"}
 """
 
 OWNER DATA:

@@ -1,3 +1,4 @@
+import { PR_PROMPT } from "./prompts/pr";
 import type { ChannelKey } from "@/db/schema";
 
 /** Starting briefs, copied from the owner's own channel instructions. Editable in the UI. */
@@ -33,9 +34,9 @@ Do not create generic content. Every recommendation, generated post, content cal
   pr: {
     name: { kk: "PR бөлімі", ru: "PR" },
     icon: "📣",
-    account: "",
+    account: "Qanysh Academy: Астана, Алматы, Онлайн ЕНТ, общий бренд",
     profileUrl: "",
-    prompt: "",
+    prompt: PR_PROMPT,
   },
 };
 
